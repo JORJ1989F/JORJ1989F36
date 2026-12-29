@@ -1,0 +1,17 @@
+Unidentified: Test Flight
+Produced by Jack Orville Rose Jr 2026
+
+Made in code: the beings, the craft, the clouds, the cockpit, the galaxies, the sounds and all terrain shapes except Earth's and the Moon's.
+
+Pictures and data by others
+  Earth, night lights and clouds      NASA Blue Marble and Black Marble (public domain)
+  Earth height and sea depth          NASA Blue Marble / Visible Earth, by way of the three-globe package
+  Moon height                         NASA Lunar Reconnaissance Orbiter, LOLA (public domain)
+  Moon color                          NASA LRO and Solar System Scope (CC BY 4.0)
+  Planets and the Milky Way picture   Solar System Scope, CC BY 4.0, https://www.solarsystemscope.com/textures/
+                                      The Milky Way picture is smoothed, with added dust detail.
+  Ground materials                    ambientCG (Ground037, Rock023, Rocks07, Snow004 and sand) and Poly Haven
+                                      (aerial_grass_rock, sandstone_cracks), CC0
+  Stars                               HYG Database, CC BY-SA 4.0
+  Constellation lines                 d3-celestial, BSD 3-Clause
+  3D engine                           three.js, MIT License

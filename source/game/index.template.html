@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unidentified: Test Flight</title>
+<meta name="author" content="Produced by Jack Orville Rose Jr"><meta name="description" content="A realistic flight simulator of reported UAP: 500 reported beings, 18 kinds of craft and 285 sightings, from a dry lake bed on Earth to other galaxies.">
+<link rel="icon" href="art/icon.png">
+<!-- Unidentified: Test Flight. Produced by Jack Orville Rose Jr -->
+<style>
+  :root{--ink:#e6ebef;--dim:#93a1ad;--line:#27313a;--panel:#0b1016ee;--acc:#7fe0c3;--warn:#f0b35a}
+  html,body{margin:0;height:100%;background:#050608;color:var(--ink);font:13px/1.4 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  body{display:grid;place-items:center}
+  #stage{position:relative;background:#000;box-shadow:0 0 0 1px #1a2027,0 20px 70px rgba(0,0,0,.65);overflow:hidden}
+  #view{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;image-rendering:auto}
+  #ui{position:absolute;inset:0;display:none;z-index:5}
+  #ui.on{display:flex}
+  .title{flex-direction:column;justify-content:flex-end;padding:5% 6%;background:linear-gradient(90deg,#000c 0,#0006 45%,#0000 75%)}
+  .title h1{font:600 clamp(22px,4.2vw,46px)/1 ui-sans-serif,system-ui;letter-spacing:.14em;margin:0 0 4px;text-transform:uppercase}
+  .title h1 small{display:block;font-size:.36em;letter-spacing:.42em;color:var(--acc);margin-top:8px}
+  .title p{color:var(--dim);max-width:34em;margin:10px 0 16px}
+  .menu{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  button{font:inherit;color:var(--ink);background:#121a22;border:1px solid var(--line);border-radius:4px;padding:6px 14px;cursor:pointer;text-align:left}
+  button:hover,button:focus-visible{border-color:var(--acc);outline:none;background:#16222b}
+  button.primary{background:#123a33;border-color:#2c7d6c}
+  button.sel{border-color:var(--acc);background:#14292a}
+  button:disabled{opacity:.45;cursor:default}
+  .split{width:100%;display:grid;grid-template-columns:minmax(190px,34%) 1fr;gap:0}
+  .split.three{grid-template-columns:minmax(200px,27%) 1fr minmax(210px,31%)}
+  .facts{background:none!important;border:0!important;justify-content:flex-end;overflow:hidden}.facts .info{margin:0;max-width:none;max-height:100%;border:0;border-left:1px solid var(--line);border-radius:0;background:linear-gradient(90deg,#070b10b8,#070b10e6)}.facts .info dl{grid-template-columns:1fr;gap:0}.facts .info dt{font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-top:5px}
+  .col{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;height:100%}
+  .col h2{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--acc);margin:0;padding:9px 10px 6px}
+  .tools{display:flex;gap:4px;padding:0 8px 6px;flex-wrap:wrap}
+  select,input[type=search]{font:inherit;font-size:12px;color:var(--ink);background:#0f151b;border:1px solid var(--line);border-radius:4px;padding:4px 6px;min-width:0;flex:1}
+  .list{overflow:auto;flex:1;padding:0 6px 6px;display:flex;flex-direction:column;gap:2px}
+  .list button{padding:4px 8px;font-size:12px;border-color:transparent;background:transparent;border-radius:3px;width:100%}
+  .list button small{color:var(--dim);display:block;font-size:10.5px}
+  .foot{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .info{align-self:flex-end;margin:0 0 10px 10px;max-width:min(46em,92%);background:#070b10d9;border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:11.5px;max-height:36%;overflow:auto}
+  .info h3{margin:0 0 3px;font-size:14px}.info dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:6px 0 0}.info dt{color:var(--dim)}.info dd{margin:0}
+  .tag{display:inline-block;font-size:10px;border:1px solid var(--line);border-radius:9px;padding:0 6px;margin:0 3px 2px 0;color:var(--dim)}.tag.w{color:var(--warn);border-color:#5a4520}
+  .sheet{margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;width:min(560px,92%);max-height:90%;overflow:auto}
+  .sheet h2{margin:0 0 8px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--acc)}
+  .row{display:grid;grid-template-columns:42% 1fr;gap:8px;align-items:center;margin:5px 0}.row label{color:var(--dim)}
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:3;display:none;font:11.5px/1.35 ui-monospace,Consolas,monospace;text-shadow:0 1px 2px #000,0 0 5px #000}
+  #hud.on{display:block}
+  #hud .tl{position:absolute;left:8px;top:8px;color:#b9f5d0;white-space:pre}
+  #hud .tr{position:absolute;right:8px;top:8px;text-align:right;color:#cfe3ff;white-space:pre}
+  #hud .bl{position:absolute;left:8px;bottom:8px;color:var(--dim);white-space:pre-wrap;max-width:62%;font-size:10.5px}
+  #hud .obj{position:absolute;left:50%;top:8px;transform:translateX(-50%);text-align:center;color:#ffe2a8;max-width:56%;white-space:pre-wrap}
+  #hud .bar{height:4px;background:#ffffff22;border-radius:2px;margin-top:3px;overflow:hidden}#hud .bar i{display:block;height:100%;background:var(--acc);width:0}
+  #mark{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border:1.5px solid var(--acc);border-radius:50%;display:none}
+  #mark span{position:absolute;left:22px;top:0;white-space:nowrap;color:var(--acc)}
+  #toast{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);background:#0b1016e6;border:1px solid var(--acc);border-radius:5px;padding:7px 14px;z-index:6;display:none;text-align:center;white-space:pre-wrap}
+  #msg{position:absolute;inset:0;display:grid;place-items:center;z-index:8;pointer-events:none;text-align:center;padding:12px;color:var(--ink)}
+</style></head><body>
+<div id="stage">
+  <canvas id="view" tabindex="0"></canvas>
+  <div id="hud"><div class="tl" id="h-tl"></div><div class="tr" id="h-tr"></div><div class="obj" id="h-obj"></div><div class="bl" id="h-bl"></div><div id="mark"><span></span></div></div>
+  <div id="ui"></div><div id="toast"></div><div id="msg">Loading…</div>
+</div>
+<script type="module">/*BUNDLE*/</script>
+</body></html>

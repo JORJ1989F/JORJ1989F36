@@ -1,0 +1,1039 @@
+{
+ "solInMilkyWay": [
+  1.3884922750078833e+19,
+  2.441028765598023e+19,
+  -2.514622867179412e+20
+ ],
+ "galacticNorth": [
+  -0.86767,
+  0.497141,
+  0.000347
+ ],
+ "galacticCentreDir": [
+  -0.054876,
+  -0.096474,
+  0.993822
+ ],
+ "galaxies": [
+  {
+   "id": "lmc",
+   "name": "Large Magellanic Cloud",
+   "catalog": "LMC",
+   "kind": "irregular",
+   "distanceMly": 0.163,
+   "diameterKly": 32,
+   "inclinationDeg": 35,
+   "note": "Satellite of the Milky Way",
+   "dir": [
+    0.054762,
+    -0.996711,
+    0.059742
+   ],
+   "upos": [
+    9.83339347763698e+19,
+    -1.51261613681551e+21,
+    -1.593337494396688e+20
+   ]
+  },
+  {
+   "id": "smc",
+   "name": "Small Magellanic Cloud",
+   "catalog": "SMC",
+   "kind": "irregular",
+   "distanceMly": 0.2,
+   "diameterKly": 19,
+   "inclinationDeg": 60,
+   "note": "Satellite of the Milky Way",
+   "dir": [
+    0.287446,
+    -0.903376,
+    0.318255
+   ],
+   "upos": [
+    5.577756620561597e+20,
+    -1.6849094617727495e+21,
+    3.5072182209160466e+20
+   ]
+  },
+  {
+   "id": "sgrdeg",
+   "name": "Sagittarius Dwarf",
+   "catalog": "SgrDEG",
+   "kind": "elliptical",
+   "distanceMly": 0.07,
+   "diameterKly": 10,
+   "inclinationDeg": 50,
+   "note": "Being absorbed by the Milky Way",
+   "dir": [
+    0.20586,
+    -0.133718,
+    0.969403
+   ],
+   "upos": [
+    1.5021562790014635e+20,
+    -6.414462289167166e+19,
+    3.905256648183749e+20
+   ]
+  },
+  {
+   "id": "fordsph",
+   "name": "Fornax Dwarf",
+   "catalog": "ForDSph",
+   "kind": "elliptical",
+   "distanceMly": 0.46,
+   "diameterKly": 6,
+   "inclinationDeg": 40,
+   "note": "Dwarf spheroidal",
+   "dir": [
+    0.631731,
+    -0.729828,
+    -0.26128
+   ],
+   "upos": [
+    2.7631378390673e+21,
+    -3.1517531828703094e+21,
+    -1.3885379702356802e+21
+   ]
+  },
+  {
+   "id": "leoi",
+   "name": "Leo I",
+   "catalog": "LeoI",
+   "kind": "elliptical",
+   "distanceMly": 0.82,
+   "diameterKly": 2,
+   "inclinationDeg": 30,
+   "note": "Dwarf spheroidal",
+   "dir": [
+    -0.863595,
+    0.013799,
+    -0.503998
+   ],
+   "upos": [
+    -6.685708928253854e+21,
+    1.3146319322314893e+20,
+    -4.1613762292118334e+21
+   ]
+  },
+  {
+   "id": "ngc6822",
+   "name": "Barnard's Galaxy",
+   "catalog": "NGC 6822",
+   "kind": "irregular",
+   "distanceMly": 1.63,
+   "diameterKly": 7,
+   "inclinationDeg": 50,
+   "note": "Local Group irregular",
+   "dir": [
+    0.427381,
+    0.110641,
+    0.897276
+   ],
+   "upos": [
+    6.604518445203106e+21,
+    1.7306016567643509e+21,
+    1.3585423708273303e+22
+   ]
+  },
+  {
+   "id": "ic10",
+   "name": "IC 10",
+   "catalog": "IC 10",
+   "kind": "irregular",
+   "distanceMly": 2.2,
+   "diameterKly": 5,
+   "inclinationDeg": 40,
+   "note": "Starburst dwarf",
+   "dir": [
+    0.50863,
+    0.770797,
+    -0.383624
+   ],
+   "upos": [
+    1.060030078373513e+22,
+    1.606748293961952e+22,
+    -8.236063535636214e+21
+   ]
+  },
+  {
+   "id": "ic1613",
+   "name": "IC 1613",
+   "catalog": "IC 1613",
+   "kind": "irregular",
+   "distanceMly": 2.38,
+   "diameterKly": 10,
+   "inclinationDeg": 35,
+   "note": "Local Group irregular",
+   "dir": [
+    0.959642,
+    -0.076991,
+    -0.270482
+   ],
+   "upos": [
+    2.1621693627433325e+22,
+    -1.709153638420182e+21,
+    -6.341771493336816e+21
+   ]
+  },
+  {
+   "id": "m31",
+   "name": "Andromeda Galaxy",
+   "catalog": "M31",
+   "kind": "spiral",
+   "distanceMly": 2.54,
+   "diameterKly": 152,
+   "inclinationDeg": 77,
+   "note": "Nearest large spiral",
+   "dir": [
+    0.738639,
+    0.549755,
+    -0.390105
+   ],
+   "upos": [
+    1.7763571763587368e+22,
+    1.3235152185103246e+22,
+    -9.625793739015793e+21
+   ]
+  },
+  {
+   "id": "m32",
+   "name": "M32",
+   "catalog": "M32",
+   "kind": "elliptical",
+   "distanceMly": 2.49,
+   "diameterKly": 6.5,
+   "inclinationDeg": 30,
+   "note": "Satellite of Andromeda",
+   "dir": [
+    0.743146,
+    0.544587,
+    -0.388791
+   ],
+   "upos": [
+    1.7520338612856646e+22,
+    1.2853375202094301e+22,
+    -9.410299528761797e+21
+   ]
+  },
+  {
+   "id": "m110",
+   "name": "M110",
+   "catalog": "M110",
+   "kind": "elliptical",
+   "distanceMly": 2.69,
+   "diameterKly": 17,
+   "inclinationDeg": 50,
+   "note": "Satellite of Andromeda",
+   "dir": [
+    0.735259,
+    0.558041,
+    -0.384689
+   ],
+   "upos": [
+    1.872574743435828e+22,
+    1.422618804850456e+22,
+    -1.0041553564006191e+22
+   ]
+  },
+  {
+   "id": "m33",
+   "name": "Triangulum Galaxy",
+   "catalog": "M33",
+   "kind": "spiral",
+   "distanceMly": 2.73,
+   "diameterKly": 61,
+   "inclinationDeg": 54,
+   "note": "Third largest in the Local Group",
+   "dir": [
+    0.789094,
+    0.331408,
+    -0.517204
+   ],
+   "upos": [
+    2.0394444254885796e+22,
+    8.58394002079166e+21,
+    -1.3609688395950405e+22
+   ]
+  },
+  {
+   "id": "ngc300",
+   "name": "NGC 300",
+   "catalog": "NGC 300",
+   "kind": "spiral",
+   "distanceMly": 6.07,
+   "diameterKly": 45,
+   "inclinationDeg": 42,
+   "note": "Sculptor group spiral",
+   "dir": [
+    0.7688,
+    -0.635545,
+    0.07092
+   ],
+   "upos": [
+    4.416347040351544e+22,
+    -3.6472788388566926e+22,
+    3.821237017736246e+21
+   ]
+  },
+  {
+   "id": "ngc55",
+   "name": "NGC 55",
+   "catalog": "NGC 55",
+   "kind": "irregular",
+   "distanceMly": 6.5,
+   "diameterKly": 70,
+   "inclinationDeg": 80,
+   "note": "Edge-on Magellanic type",
+   "dir": [
+    0.773346,
+    -0.599852,
+    0.205216
+   ],
+   "upos": [
+    4.757059772565524e+22,
+    -3.6863348212321747e+22,
+    1.236821998505165e+22
+   ]
+  },
+  {
+   "id": "ngc2403",
+   "name": "NGC 2403",
+   "catalog": "NGC 2403",
+   "kind": "spiral",
+   "distanceMly": 9.65,
+   "diameterKly": 50,
+   "inclinationDeg": 60,
+   "note": "M81 group spiral",
+   "dir": [
+    -0.169418,
+    0.685701,
+    -0.707892
+   ],
+   "upos": [
+    -1.5453290564719831e+22,
+    6.262623727815435e+22,
+    -6.487921417343719e+22
+   ]
+  },
+  {
+   "id": "ic342",
+   "name": "IC 342",
+   "catalog": "IC 342",
+   "kind": "spiral",
+   "distanceMly": 10.7,
+   "diameterKly": 75,
+   "inclinationDeg": 20,
+   "note": "Hidden behind the Milky Way dust",
+   "dir": [
+    0.204802,
+    0.72722,
+    -0.655139
+   ],
+   "upos": [
+    2.074595325297284e+22,
+    7.364080757378317e+22,
+    -6.657101485018202e+22
+   ]
+  },
+  {
+   "id": "ngc253",
+   "name": "Sculptor Galaxy",
+   "catalog": "NGC 253",
+   "kind": "spiral",
+   "distanceMly": 11.4,
+   "diameterKly": 90,
+   "inclinationDeg": 76,
+   "note": "Starburst spiral",
+   "dir": [
+    0.884773,
+    -0.466021,
+    -0.000966
+   ],
+   "upos": [
+    9.543874760894403e+22,
+    -5.023699875790522e+22,
+    -3.556974020764361e+20
+   ]
+  },
+  {
+   "id": "m81",
+   "name": "Bode's Galaxy",
+   "catalog": "M81",
+   "kind": "spiral",
+   "distanceMly": 11.8,
+   "diameterKly": 90,
+   "inclinationDeg": 59,
+   "note": "Grand design spiral",
+   "dir": [
+    -0.305927,
+    0.783516,
+    -0.540844
+   ],
+   "upos": [
+    -3.413872439815172e+22,
+    8.749347143602694e+22,
+    -6.0629417277378055e+22
+   ]
+  },
+  {
+   "id": "m82",
+   "name": "Cigar Galaxy",
+   "catalog": "M82",
+   "kind": "irregular",
+   "distanceMly": 11.9,
+   "diameterKly": 37,
+   "inclinationDeg": 80,
+   "note": "Starburst, edge-on",
+   "dir": [
+    -0.297459,
+    0.789167,
+    -0.53734
+   ],
+   "upos": [
+    -3.3474826102446735e+22,
+    8.887090094723865e+22,
+    -6.0746668788990955e+22
+   ]
+  },
+  {
+   "id": "ngc5128",
+   "name": "Centaurus A",
+   "catalog": "NGC 5128",
+   "kind": "lenticular",
+   "distanceMly": 12.0,
+   "diameterKly": 60,
+   "inclinationDeg": 70,
+   "note": "Radio galaxy with a dust lane",
+   "dir": [
+    -0.680882,
+    -0.519995,
+    0.515757
+   ],
+   "upos": [
+    -7.728576604206636e+22,
+    -5.9009937462431136e+22,
+    5.830185001253001e+22
+   ]
+  },
+  {
+   "id": "m83",
+   "name": "Southern Pinwheel",
+   "catalog": "M83",
+   "kind": "barred",
+   "distanceMly": 15.2,
+   "diameterKly": 55,
+   "inclinationDeg": 24,
+   "note": "Barred spiral, face-on",
+   "dir": [
+    -0.790668,
+    -0.315215,
+    0.524866
+   ],
+   "upos": [
+    -1.1368656553358938e+23,
+    -4.530448827355977e+22,
+    7.522589197519737e+22
+   ]
+  },
+  {
+   "id": "m94",
+   "name": "M94",
+   "catalog": "M94",
+   "kind": "ring",
+   "distanceMly": 16.0,
+   "diameterKly": 50,
+   "inclinationDeg": 35,
+   "note": "Spiral with a starburst ring",
+   "dir": [
+    -0.734868,
+    0.669341,
+    -0.109323
+   ],
+   "upos": [
+    -1.1122429919500368e+23,
+    1.01343724422471e+23,
+    -1.6799899451267052e+22
+   ]
+  },
+  {
+   "id": "m64",
+   "name": "Black Eye Galaxy",
+   "catalog": "M64",
+   "kind": "spiral",
+   "distanceMly": 17.0,
+   "diameterKly": 54,
+   "inclinationDeg": 60,
+   "note": "Dark dust band over the core",
+   "dir": [
+    -0.900947,
+    0.429504,
+    0.06181
+   ],
+   "upos": [
+    -1.4488761019536881e+23,
+    6.910262231214435e+22,
+    9.68956515798155e+21
+   ]
+  },
+  {
+   "id": "m101",
+   "name": "Pinwheel Galaxy",
+   "catalog": "M101",
+   "kind": "spiral",
+   "distanceMly": 20.9,
+   "diameterKly": 170,
+   "inclinationDeg": 18,
+   "note": "Large face-on spiral",
+   "dir": [
+    -0.50063,
+    0.86425,
+    -0.049422
+   ],
+   "upos": [
+    -9.897523554619837e+22,
+    1.7091186509371136e+23,
+    -1.0023606288115367e+22
+   ]
+  },
+  {
+   "id": "m106",
+   "name": "M106",
+   "catalog": "M106",
+   "kind": "barred",
+   "distanceMly": 23.7,
+   "diameterKly": 135,
+   "inclinationDeg": 65,
+   "note": "Seyfert spiral",
+   "dir": [
+    -0.67583,
+    0.696609,
+    -0.240808
+   ],
+   "upos": [
+    -1.515203501889879e+23,
+    1.562177072955296e+23,
+    -5.4245253804129805e+22
+   ]
+  },
+  {
+   "id": "ngc4631",
+   "name": "Whale Galaxy",
+   "catalog": "NGC 4631",
+   "kind": "barred",
+   "distanceMly": 25.0,
+   "diameterKly": 140,
+   "inclinationDeg": 85,
+   "note": "Edge-on barred spiral",
+   "dir": [
+    -0.828796,
+    0.554824,
+    -0.072577
+   ],
+   "upos": [
+    -1.960115300572958e+23,
+    1.3125039720342867e+23,
+    -1.741727749148098e+22
+   ]
+  },
+  {
+   "id": "m51",
+   "name": "Whirlpool Galaxy",
+   "catalog": "M51",
+   "kind": "spiral",
+   "distanceMly": 28.0,
+   "diameterKly": 76,
+   "inclinationDeg": 22,
+   "note": "Interacting grand design spiral",
+   "dir": [
+    -0.627836,
+    0.776501,
+    -0.053558
+   ],
+   "upos": [
+    -1.6630009226806467e+23,
+    2.0571987777744e+23,
+    -1.4438983838785432e+22
+   ]
+  },
+  {
+   "id": "m63",
+   "name": "Sunflower Galaxy",
+   "catalog": "M63",
+   "kind": "spiral",
+   "distanceMly": 29.0,
+   "diameterKly": 98,
+   "inclinationDeg": 55,
+   "note": "Flocculent spiral",
+   "dir": [
+    -0.7025,
+    0.710257,
+    -0.045036
+   ],
+   "upos": [
+    -1.9272489296735514e+23,
+    1.9489141870017278e+23,
+    -1.2607499422770185e+22
+   ]
+  },
+  {
+   "id": "ngc891",
+   "name": "NGC 891",
+   "catalog": "NGC 891",
+   "kind": "spiral",
+   "distanceMly": 30.0,
+   "diameterKly": 100,
+   "inclinationDeg": 89,
+   "note": "Edge-on spiral",
+   "dir": [
+    0.600654,
+    0.44676,
+    -0.663038
+   ],
+   "upos": [
+    1.704927089846045e+23,
+    1.2682476456949416e+23,
+    -1.8843626419118808e+23
+   ]
+  },
+  {
+   "id": "m104",
+   "name": "Sombrero Galaxy",
+   "catalog": "M104",
+   "kind": "lenticular",
+   "distanceMly": 31.1,
+   "diameterKly": 50,
+   "inclinationDeg": 84,
+   "note": "Bright bulge and dust lane",
+   "dir": [
+    -0.964636,
+    -0.117089,
+    0.236153
+   ],
+   "upos": [
+    -2.8380959355647157e+23,
+    -3.442651009309117e+22,
+    6.923166851961396e+22
+   ]
+  },
+  {
+   "id": "ngc6744",
+   "name": "NGC 6744",
+   "catalog": "NGC 6744",
+   "kind": "barred",
+   "distanceMly": 31.0,
+   "diameterKly": 175,
+   "inclinationDeg": 50,
+   "note": "Milky Way look-alike",
+   "dir": [
+    0.132068,
+    -0.656421,
+    0.742745
+   ],
+   "upos": [
+    3.874703059424054e+22,
+    -1.9249245144776423e+23,
+    2.1758267421818612e+23
+   ]
+  },
+  {
+   "id": "m74",
+   "name": "Phantom Galaxy",
+   "catalog": "M74",
+   "kind": "spiral",
+   "distanceMly": 32.0,
+   "diameterKly": 95,
+   "inclinationDeg": 5,
+   "note": "Perfect face-on spiral",
+   "dir": [
+    0.877902,
+    0.092796,
+    -0.469762
+   ],
+   "upos": [
+    2.65792925372321e+23,
+    2.8117896802344406e+22,
+    -1.4246893256997439e+23
+   ]
+  },
+  {
+   "id": "m65",
+   "name": "M65",
+   "catalog": "M65",
+   "kind": "spiral",
+   "distanceMly": 35.0,
+   "diameterKly": 90,
+   "inclinationDeg": 74,
+   "note": "Leo Triplet",
+   "dir": [
+    -0.958421,
+    0.138577,
+    -0.24945
+   ],
+   "upos": [
+    -3.173438908436964e+23,
+    4.591085331557672e+22,
+    -8.285059862283478e+22
+   ]
+  },
+  {
+   "id": "m66",
+   "name": "M66",
+   "catalog": "M66",
+   "kind": "barred",
+   "distanceMly": 36.0,
+   "diameterKly": 95,
+   "inclinationDeg": 65,
+   "note": "Leo Triplet",
+   "dir": [
+    -0.959779,
+    0.139154,
+    -0.243844
+   ],
+   "upos": [
+    -3.268737978686811e+23,
+    4.7418467703913385e+22,
+    -8.330127790263895e+22
+   ]
+  },
+  {
+   "id": "ngc4565",
+   "name": "Needle Galaxy",
+   "catalog": "NGC 4565",
+   "kind": "spiral",
+   "distanceMly": 39.0,
+   "diameterKly": 100,
+   "inclinationDeg": 86,
+   "note": "Edge-on spiral",
+   "dir": [
+    -0.887605,
+    0.458495,
+    -0.044049
+   ],
+   "upos": [
+    -3.274842137192497e+23,
+    1.6919470736168175e+23,
+    -1.650419831977925e+22
+   ]
+  },
+  {
+   "id": "m77",
+   "name": "M77",
+   "catalog": "M77",
+   "kind": "barred",
+   "distanceMly": 47.0,
+   "diameterKly": 170,
+   "inclinationDeg": 40,
+   "note": "Active Seyfert galaxy",
+   "dir": [
+    0.758418,
+    -0.259526,
+    -0.59787
+   ],
+   "upos": [
+    3.372475678862396e+23,
+    -1.1537502711230279e+23,
+    -2.6609707176133123e+23
+   ]
+  },
+  {
+   "id": "m61",
+   "name": "M61",
+   "catalog": "M61",
+   "kind": "barred",
+   "distanceMly": 52.0,
+   "diameterKly": 100,
+   "inclinationDeg": 30,
+   "note": "Virgo cluster spiral",
+   "dir": [
+    -0.992415,
+    0.10929,
+    0.056294
+   ],
+   "upos": [
+    -4.882123748263101e+23,
+    5.379070581951464e+22,
+    2.744264074144421e+22
+   ]
+  },
+  {
+   "id": "m86",
+   "name": "M86",
+   "catalog": "M86",
+   "kind": "lenticular",
+   "distanceMly": 52.0,
+   "diameterKly": 135,
+   "inclinationDeg": 40,
+   "note": "Virgo cluster",
+   "dir": [
+    -0.968205,
+    0.249829,
+    0.012855
+   ],
+   "upos": [
+    -4.763020550129028e+23,
+    1.2293002346205036e+23,
+    6.072634467125903e+21
+   ]
+  },
+  {
+   "id": "m87",
+   "name": "Virgo A",
+   "catalog": "M87",
+   "kind": "elliptical",
+   "distanceMly": 53.5,
+   "diameterKly": 130,
+   "inclinationDeg": 20,
+   "note": "Giant elliptical with a relativistic jet",
+   "dir": [
+    -0.967866,
+    0.249069,
+    0.034645
+   ],
+   "upos": [
+    -4.898705094325156e+23,
+    1.2609053921082044e+23,
+    1.7284294808516264e+22
+   ]
+  },
+  {
+   "id": "m49",
+   "name": "M49",
+   "catalog": "M49",
+   "kind": "elliptical",
+   "distanceMly": 56.0,
+   "diameterKly": 157,
+   "inclinationDeg": 30,
+   "note": "Brightest Virgo cluster galaxy",
+   "dir": [
+    -0.981908,
+    0.178764,
+    0.062446
+   ],
+   "upos": [
+    -5.202020687079375e+23,
+    9.47335970800468e+22,
+    3.2832249957685653e+22
+   ]
+  },
+  {
+   "id": "ngc1365",
+   "name": "Great Barred Spiral",
+   "catalog": "NGC 1365",
+   "kind": "barred",
+   "distanceMly": 56.0,
+   "diameterKly": 200,
+   "inclinationDeg": 40,
+   "note": "Fornax cluster",
+   "dir": [
+    0.481473,
+    -0.799001,
+    -0.360251
+   ],
+   "upos": [
+    2.55098591170618e+23,
+    -4.2328717164942174e+23,
+    -1.9111292441828543e+23
+   ]
+  },
+  {
+   "id": "m60",
+   "name": "M60",
+   "catalog": "M60",
+   "kind": "elliptical",
+   "distanceMly": 57.0,
+   "diameterKly": 120,
+   "inclinationDeg": 30,
+   "note": "Virgo cluster",
+   "dir": [
+    -0.961993,
+    0.257563,
+    0.09072
+   ],
+   "upos": [
+    -5.187522848479237e+23,
+    1.3891809379865157e+23,
+    4.867009588857479e+22
+   ]
+  },
+  {
+   "id": "m84",
+   "name": "M84",
+   "catalog": "M84",
+   "kind": "elliptical",
+   "distanceMly": 60.0,
+   "diameterKly": 110,
+   "inclinationDeg": 30,
+   "note": "Virgo cluster",
+   "dir": [
+    -0.968986,
+    0.24695,
+    0.009066
+   ],
+   "upos": [
+    -5.5002491714799685e+23,
+    1.4020410744434465e+23,
+    4.894855910284217e+21
+   ]
+  },
+  {
+   "id": "ngc1300",
+   "name": "NGC 1300",
+   "catalog": "NGC 1300",
+   "kind": "barred",
+   "distanceMly": 61.0,
+   "diameterKly": 110,
+   "inclinationDeg": 35,
+   "note": "Textbook barred spiral",
+   "dir": [
+    0.607243,
+    -0.591986,
+    -0.529915
+   ],
+   "upos": [
+    3.504563486848077e+23,
+    -3.4161314052676066e+23,
+    -3.06067641200305e+23
+   ]
+  },
+  {
+   "id": "ngc1232",
+   "name": "NGC 1232",
+   "catalog": "NGC 1232",
+   "kind": "spiral",
+   "distanceMly": 61.0,
+   "diameterKly": 200,
+   "inclinationDeg": 30,
+   "note": "Many-armed face-on spiral",
+   "dir": [
+    0.633206,
+    -0.59679,
+    -0.492841
+   ],
+   "upos": [
+    3.6543981888150095e+23,
+    -3.443858916245e+23,
+    -2.8467210595829365e+23
+   ]
+  },
+  {
+   "id": "ngc1316",
+   "name": "Fornax A",
+   "catalog": "NGC 1316",
+   "kind": "lenticular",
+   "distanceMly": 62.0,
+   "diameterKly": 230,
+   "inclinationDeg": 45,
+   "note": "Radio galaxy",
+   "dir": [
+    0.504731,
+    -0.799881,
+    -0.324712
+   ],
+   "upos": [
+    2.9607130824254907e+23,
+    -4.691578310799978e+23,
+    -1.907163280600933e+23
+   ]
+  },
+  {
+   "id": "ngc4038",
+   "name": "Antennae Galaxies",
+   "catalog": "NGC 4038",
+   "kind": "irregular",
+   "distanceMly": 65.0,
+   "diameterKly": 500,
+   "inclinationDeg": 50,
+   "note": "Colliding pair",
+   "dir": [
+    -0.946236,
+    -0.293604,
+    0.135768
+   ],
+   "upos": [
+    -5.8187186392039674e+23,
+    -1.8052692166313084e+23,
+    8.323863212667293e+22
+   ]
+  },
+  {
+   "id": "ugc10214",
+   "name": "Tadpole Galaxy",
+   "catalog": "UGC 10214",
+   "kind": "barred",
+   "distanceMly": 420.0,
+   "diameterKly": 390,
+   "inclinationDeg": 60,
+   "note": "Long tidal tail",
+   "dir": [
+    -0.270345,
+    0.953912,
+    0.130255
+   ],
+   "upos": [
+    -1.0742034160138808e+24,
+    3.790398256212722e+24,
+    5.173193793317982e+23
+   ]
+  },
+  {
+   "id": "eso350-40",
+   "name": "Cartwheel Galaxy",
+   "catalog": "ESO 350-40",
+   "kind": "ring",
+   "distanceMly": 500.0,
+   "diameterKly": 150,
+   "inclinationDeg": 40,
+   "note": "Collisional ring galaxy",
+   "dir": [
+    0.82058,
+    -0.563432,
+    0.095877
+   ],
+   "upos": [
+    3.8816571561319176e+24,
+    -2.665216427845871e+24,
+    4.532814014912169e+23
+   ]
+  },
+  {
+   "id": "pgc54559",
+   "name": "Hoag's Object",
+   "catalog": "PGC 54559",
+   "kind": "ring",
+   "distanceMly": 600.0,
+   "diameterKly": 120,
+   "inclinationDeg": 15,
+   "note": "Near-perfect ring galaxy",
+   "dir": [
+    -0.606246,
+    0.617987,
+    0.500558
+   ],
+   "upos": [
+    -3.4413014960819975e+24,
+    3.5079883350741744e+24,
+    2.841137130952744e+24
+   ]
+  },
+  {
+   "id": "ic1101",
+   "name": "IC 1101",
+   "catalog": "IC 1101",
+   "kind": "elliptical",
+   "distanceMly": 1045.0,
+   "diameterKly": 400,
+   "inclinationDeg": 30,
+   "note": "One of the largest known galaxies",
+   "dir": [
+    -0.669195,
+    0.38473,
+    0.635736
+   ],
+   "upos": [
+    -6.615961172258541e+24,
+    3.803640676218968e+24,
+    6.284932289484338e+24
+   ]
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine test bench</title>
+<style>
+  html,body{margin:0;height:100%;background:#07080a;color:#cfd6dc;font:12px/1.35 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  body{display:grid;place-items:center}
+  #stage{position:relative;background:#000;box-shadow:0 0 0 1px #1d2228,0 18px 60px rgba(0,0,0,.6);overflow:hidden}
+  #view{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+  #bar{position:absolute;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:3px;padding:4px;background:linear-gradient(#000c,#0000);z-index:2}
+  select,label{font:inherit;font-size:10.5px;color:#d7dee4;background:#10151aee;border:1px solid #2a323a;border-radius:3px;padding:2px 3px;max-width:150px}
+  label{display:flex;align-items:center;gap:3px}
+  #hud{position:absolute;left:6px;bottom:6px;right:6px;white-space:pre-wrap;font:10.5px/1.4 ui-monospace,Consolas,monospace;color:#b9f5d0;text-shadow:0 1px 2px #000,0 0 6px #000;pointer-events:none;z-index:2}
+  #legend,#steer{position:absolute;left:6px;right:6px;font-size:10px;color:#9fb0bd;text-shadow:0 1px 2px #000;pointer-events:none;z-index:2}
+  #legend{bottom:52px}#steer{bottom:66px;color:#d8c89a;max-height:2.7em;overflow:hidden}
+  #msg{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#e8edf1;pointer-events:none;z-index:3;text-align:center;padding:10px}
+</style></head><body>
+<div id="stage">
+  <canvas id="view" tabindex="0"></canvas>
+  <div id="bar">
+    <select id="place" title="Jump to a place"></select><select id="sighting" title="Jump to a video's location with its craft and camera"></select><select id="craft" title="Craft"></select><select id="drive" title="Drive"></select>
+    <select id="viewsel" title="View (V)"></select><select id="sensor" title="Camera (as filmed)"></select><select id="family"></select><select id="alien" title="Pilot"></select>
+    <select id="quality" title="Quality"></select><select id="size" title="Window size"></select><select id="res" title="Render resolution"></select><label><input type="checkbox" id="stars">Constellations</label><label title="Set the clock so the Sun is high over each place you jump to"><input type="checkbox" id="noon" checked>Daylight</label>
+  </div>
+  <div id="steer"></div><div id="legend"></div><div id="hud"></div><div id="msg">Loading…</div>
+</div>
+<script type="module">/*BUNDLE*/</script>
+</body></html>

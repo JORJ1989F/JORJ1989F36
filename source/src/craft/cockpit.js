@@ -1,0 +1,53 @@
+// The inside of the craft, seen from the pilot seat: curved console with live instruments, window frame, side consoles
+// where your own hands rest. Built in units of the pilot's height, feet at y = 0, facing -Z.
+import { BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PointLight, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector3 } from 'three';
+import { clamp } from '../core/math.js';
+import { reliefTexture } from '../alien/flesh.js';
+const TW = 1536, TH = 512;
+/** Sweep a cross-section [[radius, height], ...] around the seat from angle a0 to a1 (0 = straight ahead). */
+function sweep(prof, a0, a1, seg = 48) {
+  const P = [], U = [], I = [], n = prof.length; let L = 0; const ls = prof.map((p, i) => (L += i ? Math.hypot(p[0] - prof[i - 1][0], p[1] - prof[i - 1][1]) : 0));
+  for (let i = 0; i <= seg; i++) { const a = a0 + ((a1 - a0) * i) / seg; prof.forEach(([r, y], k) => { P.push(Math.sin(a) * r, y, -Math.cos(a) * r); U.push((a * 0.45) * 2, ls[k] * 2); }); }
+  for (let i = 0; i < seg; i++) for (let k = 0; k + 1 < n; k++) { const q = i * n + k; I.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); }
+  const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('uv', new Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+export class Cockpit {
+  /** style: 'field' (seamless, glowing) or 'aircraft' (metal, switches) */
+  constructor(style = 'field') {
+    const alien = style === 'field', g = (this.group = new Group()), trash = (this.trash = []), keep = (x) => { trash.push(x); return x; }; this.style = style; this.hands = [new Vector3(-0.262, 0.424, -0.255), new Vector3(0.262, 0.424, -0.255)];
+    const relief = reliefTexture(alien ? 'leathery' : 'cloth'), M = (o) => keep(new MeshPhysicalMaterial({ side: DoubleSide, ...o })), shell = M(alien ? { color: 0x59626b, roughness: 0.42, metalness: 0.45, clearcoat: 0.25, bumpMap: relief, bumpScale: 0.25 } : { color: 0x5d6266, roughness: 0.62, metalness: 0.25, bumpMap: relief, bumpScale: 0.3 }), soft = M(alien ? { color: 0x2c3238, roughness: 0.72 } : { color: 0x2a2d30, roughness: 0.9, bumpMap: relief, bumpScale: 0.8 }), metal = M({ color: 0x8b9095, roughness: 0.32, metalness: 1 }), accent = keep(new MeshBasicMaterial({ color: new Color(alien ? 0x35d6e6 : 0xffa040).multiplyScalar(alien ? 1.15 : 0.7) }));
+    const add = (ge, m, x = 0, y = 0, z = 0, p = g) => { const o = new Mesh(keep(ge), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = m !== accent; p.add(o); return o; }, tube = (pts, r, m, seg = 48) => add(new TubeGeometry(new CatmullRomCurve3(pts.map((p) => new Vector3(...p))), seg, r, 10), m), arc = (r, y, a0, a1, n = 9) => Array.from({ length: n }, (_, i) => { const a = a0 + ((a1 - a0) * i) / (n - 1); return [Math.sin(a) * r, y, -Math.cos(a) * r]; });
+    // console: knee panel, instrument face, padded brow
+    add(sweep([[0.50, 0.02], [0.46, 0.33], [0.442, 0.392]], -1.2, 1.2), shell); add(sweep([[0.442, 0.392], [0.440, 0.402], [0.510, 0.530], [0.516, 0.536]], -1.1, 1.1), shell); add(sweep([[0.506, 0.532], [0.502, 0.546], [0.520, 0.556], [0.60, 0.560], [0.68, 0.540], [0.70, 0.47]], -1.62, 1.62, 64), soft); tube(arc(0.443, 0.397, -1.05, 1.05), 0.0018, accent); tube(arc(0.504, 0.537, -1.05, 1.05), 0.0011, accent);
+    // window frame
+    const post = (a, r = 0.011) => tube([[Math.sin(a) * 0.69, 0.53, -Math.cos(a) * 0.69], [Math.sin(a) * 0.66, 0.74, -Math.cos(a) * 0.66], [Math.sin(a) * 0.50, 0.94, -Math.cos(a) * 0.50], [Math.sin(a) * 0.20, 1.06, -Math.cos(a) * 0.20]], r, shell);
+    for (const a of alien ? [-0.92, 0.92] : [-0.62, 0, 0.62]) post(a, alien ? 0.015 : a ? 0.013 : 0.008); for (const a of [-1.62, 1.62]) post(a, 0.02); tube(arc(0.205, 1.055, -3.14, 3.14, 24), 0.02, shell, 96); tube(arc(0.69, 0.538, -1.62, 1.62, 16), 0.010, shell, 80);
+    add(sweep([[0.0, 1.075], [0.2, 1.06], [0.21, 1.045]], -3.1416, 3.1416, 48), soft); add(sweep([[0.74, 0.0], [0.71, 0.5], [0.66, 0.76], [0.50, 0.95], [0.2, 1.06]], 1.62, 4.66, 64), soft); add(sweep([[0.0, 0.0], [0.72, 0.0]], -3.1416, 3.1416, 48), soft); add(sweep([[0.74, 0.0], [0.70, 0.53]], -1.62, 1.62, 48), shell);
+    // side consoles and hand rests
+    for (const d of [-1, 1]) {
+      const c = new Group(); g.add(c); const b = (w, h, l, r, m, x, y, z) => { const o = add(new BoxGeometry(w, h, l, 1, 1, 1), m, x, y, z, c); return o; }; b(0.15, 0.36, 0.52, 0, shell, d * 0.305, 0.205, -0.10); b(0.156, 0.012, 0.53, 0, soft, d * 0.305, 0.391, -0.10); b(0.10, 0.03, 0.20, 0, soft, d * 0.27, 0.412, 0.02);
+      const pad = add(new SphereGeometry(0.052, 32, 16), alien ? M({ color: 0x10242a, roughness: 0.18, metalness: 0.3, clearcoat: 1, emissive: new Color(0x1fb8c8), emissiveIntensity: 0.22 }) : metal, d * 0.262, 0.396, -0.262, c); pad.scale.set(1, 0.42, 1.25);
+      if (alien) { for (let i = 0; i < 4; i++) add(new CylinderGeometry(0.0052, 0.0052, 0.002, 20), accent, d * (0.335 + (i % 2) * 0.026), 0.3985, -0.30 + i * 0.045, c); }
+      else { for (let i = 0; i < 12; i++) { const k = add(new CylinderGeometry(0.0045, 0.0055, 0.016, 12), metal, d * (0.33 + (i % 3) * 0.018), 0.405, -0.32 + Math.floor(i / 3) * 0.045, c); k.rotation.x = (i * 7) % 3 ? 0.35 : -0.35; } const stick = tube([[d * 0.262, 0.392, -0.262], [d * 0.262, 0.43, -0.268], [d * 0.26, 0.46, -0.255]], 0.010, soft, 12); void stick; }
+    }
+    // instruments
+    const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; this.ctx = cv.getContext('2d'); this.tex = keep(new CanvasTexture(cv)); this.tex.colorSpace = SRGBColorSpace; this.tex.anisotropy = 4; this.clock = 9; const sm = keep(new MeshBasicMaterial({ map: this.tex, color: new Color(1.05, 1.05, 1.05) })), bez = M({ color: 0x08090b, roughness: 0.25, metalness: 0.4, clearcoat: 1 });
+    [-0.62, 0, 0.62].forEach((a, i) => { const panel = (r, w, y0, y1, m, uv) => { const P = [], U = [], I = [], n = 14; for (let k = 0; k <= n; k++) { const t = k / n - 0.5, b = a + t * w; for (const [y, v] of [[y0, 0], [y1, 1]]) { const f = (y - 0.402) / (0.530 - 0.402), rr = 0.440 + 0.07 * f - r; P.push(Math.sin(b) * rr, y, -Math.cos(b) * rr); U.push(uv[0] + (t + 0.5) * uv[1], v); } } for (let k = 0; k < n; k++) { const q = k * 2; I.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } const ge = new BufferGeometry(); ge.setAttribute('position', new Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new Float32BufferAttribute(U, 2)); ge.setIndex(I); ge.computeVertexNormals(); return add(ge, m); };
+      panel(0.0016, 0.585, 0.405, 0.527, bez, [0, 1]); const p = panel(0.0032, 0.565, 0.409, 0.523, sm, [i / 3, 1 / 3]); p.castShadow = p.receiveShadow = false; });
+    this.lamp = new PointLight(alien ? 0x66e4f2 : 0xffb870, 0.16, 1.8, 1.8); this.lamp.position.set(0, 0.60, -0.22); g.add(this.lamp);
+  }
+  /** s: { speed, mach, alt, g, heading, pitch, roll, vs, body, place, target, dist, drive, range, fuel, time, warn } — redrawn about ten times a second */
+  update(dt, s) {
+    this.clock += dt; if (this.clock < 0.1) return; this.clock = 0; const c = this.ctx, W = TW / 3, H = TH, ink = this.style === 'field' ? '#7ff3ff' : '#9dffb0', dim = this.style === 'field' ? '#2b7f8c' : '#3d8a50', warm = '#ffb454'; c.fillStyle = '#04090c'; c.fillRect(0, 0, TW, TH); c.textBaseline = 'middle';
+    const txt = (t, x, y, size, col = ink, al = 'left', w = 500) => { c.font = `${w} ${size}px Inter, "Segoe UI", Arial, sans-serif`; c.textAlign = al; c.fillStyle = col; c.fillText(t, x, y); }, line = (x0, y0, x1, y1, col = dim, w = 2) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+    // left: how fast, how high
+    txt('SPEED', 36, 46, 24, dim); txt(s.speed, 36, 108, 66, ink, 'left', 600); txt(s.mach > 0.05 && s.mach < 60 ? 'Mach ' + s.mach.toFixed(2) : '', 36, 166, 30, dim); line(36, 200, W - 36, 200); txt('HEIGHT', 36, 238, 24, dim); txt(s.alt, 36, 300, 66, ink, 'left', 600); txt((s.vs >= 0 ? '▲ ' : '▼ ') + Math.abs(s.vs).toFixed(Math.abs(s.vs) < 10 ? 1 : 0) + ' m/s', 36, 358, 30, dim); line(36, 392, W - 36, 392); txt('G  ' + s.g.toFixed(1), 36, 440, 40, s.g > 6 ? warm : ink); c.fillStyle = dim; c.fillRect(200, 430, W - 240, 18); c.fillStyle = s.g > 6 ? warm : ink; c.fillRect(200, 430, (W - 240) * clamp(s.g / 12, 0, 1), 18);
+    // middle: which way is up
+    const cx = W * 1.5, cy = H * 0.5, R = 196; c.save(); c.beginPath(); c.arc(cx, cy, R, 0, 7); c.clip(); c.translate(cx, cy); if (s.up) { c.rotate(-s.roll); const p = s.pitch * 300; c.fillStyle = '#0f4766'; c.fillRect(-400, -700 + p, 800, 700); c.fillStyle = '#5a4022'; c.fillRect(-400, p, 800, 700); c.strokeStyle = '#e8f4f6'; c.lineWidth = 3; c.beginPath(); c.moveTo(-400, p); c.lineTo(400, p); c.stroke(); c.lineWidth = 2; for (let k = -8; k <= 8; k++) if (k) { const y = p - k * 10 * (Math.PI / 180) * 300, w = k % 3 ? 34 : 66; c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.stroke(); } } else { c.fillStyle = '#02060a'; c.fillRect(-400, -400, 800, 800); c.strokeStyle = dim; for (let k = 1; k < 4; k++) { c.beginPath(); c.arc(0, 0, k * 60, 0, 7); c.stroke(); } } c.restore();
+    c.strokeStyle = ink; c.lineWidth = 4; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke(); c.strokeStyle = warm; c.lineWidth = 6; c.beginPath(); c.moveTo(cx - 90, cy); c.lineTo(cx - 34, cy); c.lineTo(cx - 17, cy + 17); c.lineTo(cx, cy); c.lineTo(cx + 17, cy + 17); c.lineTo(cx + 34, cy); c.lineTo(cx + 90, cy); c.stroke(); c.fillStyle = '#04090c'; c.fillRect(cx - 58, 26, 116, 46); txt(String(Math.round(s.heading) % 360).padStart(3, '0') + '°', cx, 50, 38, ink, 'center', 600);
+    // right: where, and where to
+    const x = W * 2 + 36, X = TW - 36; txt('NEAR', x, 46, 24, dim); txt(s.body || 'Open space', x, 94, 46, ink, 'left', 600); txt(s.place || '', x, 140, 26, dim); line(x, 172, X, 172); txt('COURSE', x, 208, 24, dim); txt(s.target ? s.target.slice(0, 22) : 'None set', x, 254, 38, s.target ? warm : dim, 'left', 600); txt(s.target ? s.dist : '', x, 300, 30, ink); line(x, 334, X, 334); txt(s.drive, x, 370, 26, dim); txt(s.fuel != null ? 'FUEL' : 'RANGE', x, 412, 24, dim); c.fillStyle = dim; c.fillRect(x, 436, X - x, 26); c.fillStyle = s.fuel != null && s.fuel < 0.15 ? warm : ink; c.fillRect(x, 436, (X - x) * clamp(s.fuel ?? s.range, 0, 1), 26);
+    if (s.warn) { c.fillStyle = Math.floor(s.time * 3) % 2 ? '#c0331d' : '#5a150c'; c.fillRect(cx - 170, H - 74, 340, 52); txt(s.warn, cx, H - 47, 30, '#fff', 'center', 700); } this.tex.needsUpdate = true;
+  }
+  dispose() { for (const t of this.trash) t.dispose(); this.group.removeFromParent(); }
+}

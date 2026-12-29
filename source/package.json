@@ -1,0 +1,20 @@
+{
+ "name": "starkit",
+ "version": "1.0.0",
+ "description": "",
+ "main": "index.js",
+ "scripts": {
+  "test": "echo \"Error: no test specified\" && exit 1"
+ },
+ "keywords": [],
+ "author": "",
+ "license": "ISC",
+ "dependencies": {
+  "d3-celestial": "^0.7.35",
+  "esbuild": "^0.28.2",
+  "three": "^0.170.0",
+  "three-globe": "^2.45.7",
+  "xlsx": "^0.18.5"
+ },
+ "type": "module"
+}
