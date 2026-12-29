@@ -13,7 +13,7 @@ RAD = {'earth': 6.371e6, 'moon': 1.7374e6, 'mars': 3.3895e6}; os.makedirs(OUT, e
 def blob(r, p):
     q = subprocess.run(['git', '-C', D + r, 'show', 'HEAD:' + p], capture_output=True); return q.stdout if q.returncode == 0 and q.stdout else None
 def img(b): a = np.asarray(Image.open(io.BytesIO(b))); return a
-@functools.lru_cache(10)
+@functools.lru_cache(4)
 def t3(X, Y):
     b = blob('jaanga_terrain-de3-' + ('0-31' if X < 32 else '32-63' if X < 64 else '64-95' if X < 96 else '96-127'), f'{X}/{Y}.png'); a = img(b) if b else None; return None if a is None else (a if a.ndim == 2 else a[..., 0])
 @functools.lru_cache(40)
@@ -82,7 +82,9 @@ def earth(site, half, n, fine):
     if fine and top:      # rebuild the summit block that the data clips
         lim = np.percentile(h, 100) - 40 if top > 8000 else None
         if lim: cap = h >= lim; d = ndi.distance_transform_edt(cap); lab, _ = ndi.label(cap); c = lab[n // 2, n // 2] or np.argmax(np.bincount(lab.ravel())[1:]) + 1; d = np.where(lab == c, d, 0); h = h + (top - h[n // 2 - 2:n // 2 + 3, n // 2 - 2:n // 2 + 3].max()) * np.clip(d / max(d.max(), 1), 0, 1) ** 0.8
-    sea_mask = ndi.map_coordinates(land.astype(np.float32), [(90 - lat) * 120 - 0.5, (lon + 180) * 120 - 0.5], order=1, mode='nearest') > 0.5
+    r0, r1 = max(int((90 - lat.max()) * 120) - 2, 0), min(int((90 - lat.min()) * 120) + 3, 21600)
+    if lon.max() - lon.min() < 180: c0, c1 = max(int((lon.min() + 180) * 120) - 2, 0), min(int((lon.max() + 180) * 120) + 3, 43200); sea_mask = ndi.map_coordinates(land[r0:r1, c0:c1].astype(np.float32), [(90 - lat) * 120 - 0.5 - r0, (lon + 180) * 120 - 0.5 - c0], order=1, mode='nearest') > 0.5
+    else: sea_mask = land[np.clip(((90 - lat) * 120).astype(int), 0, 21599), np.clip(((lon + 180) * 120).astype(int), 0, 43199)]
     if raw.max() == 0: return None
     sea = (raw < (1 if site['id'] == 'mount-erebus' else 3.5)) & sea_mask & (h < 14); sea = ndi.binary_opening(sea, iterations=1) if sea.any() else sea
     h = dequant(h, step, 1.6 if fine else 0.9); h = np.where(sea, 0, np.maximum(h, 1.5))
@@ -101,6 +103,7 @@ mf = OUT + '/heights.json'
 if os.path.exists(mf): meta = json.load(open(mf))
 for site in SITES:
     if ONLY and site['id'] not in ONLY: continue
+    if not ONLY and site['id'] in meta: continue      # already cut
     if TOP.get(site['id']): site['top'] = TOP[site['id']]
     v = site['view'][1]; e = site['body'] == 'earth'; half = (min(max(v * 1.45, 13), 42) if e else min(max(v * 1.45, 45), 420)) * 1000; wide = max(half * 4.2, 110e3) if e else min(max(half * 3.4, 220e3), RAD[site['body']] * 0.42); m = {}
     for k, hf, n in (('f', half, 320), ('w', wide, 256)):
