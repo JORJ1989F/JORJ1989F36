@@ -45,11 +45,14 @@ export class Director {
   /** Shared ground model for a body (used by both the renderer and the flight engine). */
   surfaceFor = (def) => { let s = this.surfaces.get(def.id); if (!s) { s = createSurface(def, this.heightMaps); this.surfaces.set(def.id, s); } return s; };
   _clear() { this._low.clear(); if (this.crew) this.crew.known.clear(); this.scatter.reset(); for (const b of this.bodies.values()) b.dispose(); this.bodies.clear(); this.surfaces.clear(); }
+  async _read(source) { const read = async (url) => { const im = await loadImage(url), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(c.width * c.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return o; }; return { f: await read(source.f), w: await read(source.w) }; }
+  /** Fetch the ground of the next place ahead of time, so that going there takes no waiting. */
+  fetchPlace(site, source) { const l = (this.heightMaps.$places || {})[site.body]; if (l && l.some((p) => p.id === site.id) || this._pre && this._pre.id === site.id) return; this._pre = { id: site.id, bytes: this._read(source).catch(() => null) }; }
   /** Lay measured ground around a named place. source: { meta, f, w } with image addresses. */
   async loadPlace(site, source) {
     const all = this.heightMaps.$places || (this.heightMaps.$places = {}), list = all[site.body] || (all[site.body] = []); if (list.some((p) => p.id === site.id)) return true; const job = this._loading || (this._loading = new Map()); if (job.has(site.id)) return job.get(site.id);
-    const go = (async () => { const read = async (url) => { const im = await loadImage(url), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(c.width * c.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return o; };
-      const R = BODY_R[site.body], bytes = { f: await read(source.f), w: await read(source.w) }; while (list.length >= 5) { const old = list.shift(); if (this.crew) this.crew.place(site.body, R, { id: old.id }, null, null); if (this.marks) this.marks.drop(old.id); if (old.shade) for (const t of Object.values(old.shade)) t.dispose(); this._refresh(site.body, old); }
+    const go = (async () => { const pre = this._pre && this._pre.id === site.id ? await this._pre.bytes : null; this._pre = null;
+      const R = BODY_R[site.body], bytes = pre || (await this._read(source)); while (list.length >= 5) { const old = list.shift(); if (this.crew) this.crew.place(site.body, R, { id: old.id }, null, null); if (this.marks) this.marks.drop(old.id); if (old.shade) for (const t of Object.values(old.shade)) t.dispose(); this._refresh(site.body, old); }
       const p = new Place(site, source.meta, bytes, R); list.push(p); if (this.crew) this.crew.place(site.body, R, site, source.meta, bytes); this._refresh(site.body, p); this._placeKey = null; return true; })().catch((e) => { console.warn('place', site.id, e); return false; }).finally(() => job.delete(site.id));
     job.set(site.id, go); return go;
   }
