@@ -194,7 +194,7 @@ void main() {
   ndl *= castShadow(vWorld) * volShadow(vWorld, dirN, vHeight, sunUp, uSunDir) * pl.y;
   float ao = 1.0 - 0.45 * g * smoothstep(0.05, -0.3, d1.r + d2.r * 0.7);
   vec3 col = albedo * (ndl * uSunColor * SUN_SURF * sunT + uAmbient * ao * pl.x * (1.0 + 0.12 * (1.0 - pl.y)));
-  if (uHasNight > 0.5) { vec3 nl = texture2D(uNightMap, uv).rgb; float lit = smoothstep(0.10, 0.5, nl.r); col += (vec3(1.0, 0.72, 0.38) * lit * 1.9 + nl * nl * 0.7) * smoothstep(0.06, -0.12, sunUp) * (1.0 - 0.75 * cloud); }
+  if (uHasNight > 0.5) { vec3 nl = texture2D(uNightMap, uv).rgb; float lit = smoothstep(0.10, 0.5, nl.r); col += (vec3(1.0, 0.72, 0.38) * lit * 1.9 + nl * nl * 0.7) * smoothstep(0.06, -0.12, sunUp) * (1.0 - 0.75 * cloud) * mix(0.05, 1.0, smoothstep(2500.0, 30000.0, dist)); }
   if (uEmissive > 0.5) { float hot = smoothstep(0.55, 0.9, albedo.r) * smoothstep(0.5, 0.15, albedo.b); col += vec3(1.6, 0.42, 0.06) * hot * (1.0 + 2.0 * d2.a); }
   col = applyAir(col, rd, dist);
   gl_FragColor = vec4(col, 1.0);
