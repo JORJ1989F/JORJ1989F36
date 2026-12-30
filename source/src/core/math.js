@@ -92,6 +92,16 @@ export function cell3(x, y, z, seed = 0) {
   return { d: Math.sqrt(best), id: (id >>> 0) / 4294967296 };
 }
 
+/** Every bowl within reach of a point, added together, so overlapping craters meet without a step. Bowls are mostly small, a few large. */
+export function bowls3(x, y, z, seed, depth) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); let sum = 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    const h = h3(X + i, Y + j, Z + k, seed), dx = X + i + (h & 1023) / 1023 - x, dy = Y + j + ((h >>> 10) & 1023) / 1023 - y, dz = Z + k + ((h >>> 20) & 1023) / 1023 - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 0.5) continue;
+    const id = (Math.imul(h, 2654435761) >>> 0) / 4294967296, r = 0.13 + 0.34 * id * id, d = Math.sqrt(d2), a = depth * (0.35 + 1.1 * id * id), rim = 0.22 * a; if (d < r) { const q = d / r; sum += a * (q * q - 1) + rim * q * q * q * q; } else { const e = (d - r) / (0.05 + r * 0.16); if (e < 3) sum += rim * Math.exp(-e * e); }
+  }
+  return sum;
+}
+
 /** B-V colour index to linear-ish RGB (black body approximation). */
 export function colourIndexToRGB(ci) {
   const t = 4600 * (1 / (0.92 * ci + 1.7) + 1 / (0.92 * ci + 0.62));

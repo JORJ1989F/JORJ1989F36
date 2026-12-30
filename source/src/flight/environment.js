@@ -1,8 +1,9 @@
 // What the craft feels at a point: gravity, air, wind, ground, water, the moving frame of the nearest body.
 import { Vector3, Quaternion } from 'three';
 import { DEG, DAY, fbm3, clamp } from '../core/math.js';
+import { airAt } from './air.js';
 
-const _q = new Quaternion();
+const _q = new Quaternion(), _air = {};
 
 export class Environment {
   /**
@@ -31,8 +32,9 @@ export class Environment {
     out.bodyDir.copy(out.up).applyQuaternion(_q.copy(b.quat).invert());
     const closeEnough = near.altitude < def.radius * 0.5;
     out.ground = surf && closeEnough ? surf.height(out.bodyDir.x, out.bodyDir.y, out.bodyDir.z, 0.75) : 0;
+    if (surf && closeEnough && surf.places) for (const p of surf.places) if (p.site.solids) { const l = p.local(out.bodyDir.x, out.bodyDir.y, out.bodyDir.z); if (l) for (const s of p.solidList()) { const q = Math.max(Math.abs(l[0] - s.e), Math.abs(l[1] - s.n)) / s.half; if (q < 1) out.ground = Math.max(out.ground, s.base + s.h * (1 - q)); } }      // pyramids are solid
     out.altitudeRef = out.radial - def.radius;                          // above the reference sphere ("sea level")
-    out.seaLevel = surf && surf.hasOcean ? surf.seaLevel : null;
+    out.seaLevel = surf && surf.hasOcean ? surf.seaLevel : null; if (surf && surf.waterAt && closeEnough && surf.places.length) { const w = surf.waterAt(out.bodyDir.x, out.bodyDir.y, out.bodyDir.z); out.seaLevel = w > -1e8 ? w : null; }
     out.surface = out.seaLevel != null ? Math.max(out.ground, out.seaLevel) : out.ground;
     out.altitude = out.altitudeRef - out.ground;                        // above solid ground / sea floor
     out.clearance = out.altitudeRef - out.surface;                      // above whatever is on top (water or ground)
@@ -40,8 +42,8 @@ export class Environment {
     out.overWater = out.seaLevel != null && out.ground < out.seaLevel;
     // air
     const atm = def.atmosphere, h = out.altitudeRef;
-    if (atm && h < atm.top) { out.density = atm.density0 * Math.exp(-Math.max(h, 0) / atm.scaleHeight); out.soundSpeed = atm.soundSpeed || 340; out.pressureBar = (atm.pressureBar || 1) * Math.exp(-Math.max(h, 0) / atm.scaleHeight); }
-    else { out.density = 0; out.soundSpeed = 0; out.pressureBar = 0; }
+    if (atm && h < atm.top) { airAt(def, h, _air); out.density = _air.rho; out.soundSpeed = _air.a; out.pressureBar = _air.p / 1e5; out.temperature = _air.T; }
+    else { out.density = 0; out.soundSpeed = 0; out.pressureBar = 0; out.temperature = 0; }
     if (out.underwater) out.density = 1000;
     // moving frame: the ground and air turn with the body; fades out with height so orbits stay inertial
     const rot = def.rot, k = 1 - clamp((near.altitude - def.radius * 0.02) / (def.radius * 0.3), 0, 1);
@@ -51,7 +53,7 @@ export class Environment {
     out.frameBlend = k;
     // wind: slow, large-scale pattern, stronger with height up to the jet stream, tangent to the ground
     if (out.density > 1e-6 && !out.underwater) {
-      const d = out.bodyDir, s = 7, hk = clamp(h / 11000, 0, 1.6), speed = (4 + 26 * hk * Math.exp(1 - hk)) * this.windScale * Math.min(1, out.density / (atm.density0 * 0.02));
+      const d = out.bodyDir, s = 7, hk = clamp(h / 11000, 0, 1.6), agl = Math.max(out.clearance, 0), shear = agl < 300 ? 0.45 + 0.55 * Math.pow(agl / 300, 0.143 * 2) : 1, speed = (4 + 26 * hk * Math.exp(1 - hk)) * shear * this.windScale * Math.min(1, out.density / (atm.density0 * 0.02));
       const a = fbm3(d.x * s, d.y * s, d.z * s, 3, 71) * 6.283 * 2, wx = Math.cos(a), wz = Math.sin(a);
       const east = out._e || (out._e = new Vector3()), north = out._n || (out._n = new Vector3());
       east.set(0, 1, 0).applyQuaternion(b.quat).cross(out.up).normalize(); north.crossVectors(out.up, east);

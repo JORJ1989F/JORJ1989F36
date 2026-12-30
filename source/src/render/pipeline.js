@@ -6,12 +6,13 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { CloudPass } from '../sky/clouds.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 export const QUALITY = {
-  low: { scatter: 0.45, galaxySteps: 22, label: 'Low (effects off)', bloom: false, msaa: 0, patchRes: 24, splitFactor: 1.9, atmoViewSteps: 8, atmoLightSteps: 3, groundAtmoSteps: 4, groundLightSteps: 2, galaxyParticles: 15000, bakeWidth: 512, buildBudgetMs: 4, minCell: 3 },
-  medium: { scatter: 0.8, galaxySteps: 30, label: 'Medium', cloudSteps: 44, cloudLight: 4, cloudScale: 0.45, bloom: true, msaa: 4, patchRes: 40, splitFactor: 2.15, atmoViewSteps: 12, atmoLightSteps: 4, groundAtmoSteps: 6, groundLightSteps: 3, galaxyParticles: 40000, bakeWidth: 1024, buildBudgetMs: 6, minCell: 1.5 },
-  high: { scatter: 1.2, galaxySteps: 44, label: 'High', cloudSteps: 64, cloudLight: 5, cloudScale: 0.5, bloom: true, msaa: 4, patchRes: 48, splitFactor: 2.5, atmoViewSteps: 16, atmoLightSteps: 6, groundAtmoSteps: 8, groundLightSteps: 4, galaxyParticles: 90000, bakeWidth: 2048, buildBudgetMs: 8, minCell: 1 },
+  low: { scatter: 0.45, galaxySteps: 22, label: 'Low (effects off)', bloom: false, msaa: 0, fxaa: true, patchRes: 24, splitFactor: 1.9, atmoViewSteps: 8, atmoLightSteps: 3, groundAtmoSteps: 4, groundLightSteps: 2, galaxyParticles: 15000, bakeWidth: 512, buildBudgetMs: 4, minCell: 3 },
+  medium: { scatter: 0.8, galaxySteps: 30, label: 'Medium', cloudSteps: 44, cloudLight: 4, cloudScale: 0.45, bloom: true, msaa: 0, fxaa: true, patchRes: 40, splitFactor: 2.15, atmoViewSteps: 12, atmoLightSteps: 4, groundAtmoSteps: 6, groundLightSteps: 3, galaxyParticles: 40000, bakeWidth: 1024, buildBudgetMs: 6, minCell: 1.5 },
+  high: { scatter: 1.2, galaxySteps: 44, label: 'High', cloudSteps: 64, cloudLight: 5, cloudScale: 0.5, bloom: true, msaa: 0, fxaa: true, patchRes: 48, splitFactor: 2.5, atmoViewSteps: 16, atmoLightSteps: 6, groundAtmoSteps: 8, groundLightSteps: 4, galaxyParticles: 90000, bakeWidth: 2048, buildBudgetMs: 8, minCell: 1 },
   ultra: { scatter: 1.6, galaxySteps: 64, label: 'Ultra', cloudSteps: 96, cloudLight: 6, cloudScale: 0.6, bloom: true, msaa: 4, patchRes: 64, splitFactor: 3.3, atmoViewSteps: 24, atmoLightSteps: 8, groundAtmoSteps: 10, groundLightSteps: 4, galaxyParticles: 160000, bakeWidth: 2048, buildBudgetMs: 10, minCell: 0.75 },
 };
 export const RESOLUTIONS = { '720p': [1280, 720], '1080p': [1920, 1080], '1440p': [2560, 1440], '4K': [3840, 2160] };
@@ -24,10 +25,10 @@ export const ATFLIR_FOV = { WFOV: 6.0, MFOV: 3.0, NAR: 0.7, 'NAR 2x': 0.35 };
 
 const SENSOR_SHADER = {
   uniforms: { tDiffuse: { value: null }, uMode: { value: 0 }, uPolarity: { value: 1 }, uTime: { value: 0 }, uRes: { value: new Vector2(1280, 720) }, uNarcissus: { value: 0.35 }, uGrain: { value: 0.05 },
-    uReticle: { value: 0 }, uTint: { value: new Vector2(0, 0) }, uSat: { value: 1 }, uGain: { value: 1 }, uVignette: { value: 0 } },
+    uReticle: { value: 0 }, uTint: { value: new Vector2(0, 0) }, uSat: { value: 1 }, uGain: { value: 1 }, uVignette: { value: 0 }, uPop: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uMode, uPolarity, uTime, uNarcissus, uGrain, uReticle, uSat, uGain, uVignette; uniform vec2 uRes; uniform vec2 uTint; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uMode, uPolarity, uTime, uNarcissus, uGrain, uReticle, uSat, uGain, uVignette; uniform float uPop; uniform vec2 uRes; uniform vec2 uTint; varying vec2 vUv;
     float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     void main() {
       vec2 uv = vUv; vec2 c = uv - 0.5; c.x *= uRes.x / uRes.y; float r = length(c);
@@ -48,7 +49,12 @@ const SENSOR_SHADER = {
         float l = dot(col, vec3(0.3, 0.59, 0.11)); col = mix(vec3(l), col, 0.55) * vec3(1.06, 1.0, 0.88) + n * uGrain * 3.0;
         col *= 0.92 + 0.08 * hash(vec2(floor(uTime * 18.0), 3.0));
       } else {
-        float l = dot(col, vec3(0.299, 0.587, 0.114)); col = mix(vec3(l), col, uSat) * uGain; col.r *= 1.0 + uTint.x; col.b *= 1.0 + uTint.y; col += n * uGrain;
+        float l = dot(col, vec3(0.299, 0.587, 0.114)); 
+        if (uPop > 0.0) {      // finish of a good camera: a little sharpness, gentle contrast, richer colour in the middle tones
+          vec2 px = 1.0 / uRes; vec3 b = (texture2D(tDiffuse, uv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, px.y)).rgb) * 0.25;
+          col = max(col + clamp((col - b) * 0.55, -0.06, 0.06) * uPop, 0.0); vec3 s = col * col * (3.0 - 2.0 * col); col = mix(col, s, 0.22 * uPop); l = dot(col, vec3(0.299, 0.587, 0.114)); float hi = max(col.r, max(col.g, col.b)), sat = (hi - min(col.r, min(col.g, col.b))) / max(hi, 1e-3); col = max(mix(vec3(l), col, 1.0 + 0.14 * uPop * (1.0 - sat)), 0.0);
+        }
+        col = mix(vec3(l), col, uSat) * uGain; col.r *= 1.0 + uTint.x; col.b *= 1.0 + uTint.y; col += n * uGrain;
       }
       col *= 1.0 - uVignette * smoothstep(0.35, 0.95, r);
       if (uReticle > 0.5) {                                                    // centre cross with a gap, plus corner ticks
@@ -75,7 +81,8 @@ export class Pipeline {
     this.width = w; this.height = h; this.renderer.setSize(w, h, false);
     if (this.composer) { for (const p of this.composer.passes) if (p.dispose) p.dispose(); this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer.dispose(); }
     const rt = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: this.quality.msaa });
-    rt.depthTexture = new DepthTexture(w, h, FloatType); this.composer = new EffectComposer(this.renderer, rt); this.composer.setPixelRatio(1); this.composer.setSize(w, h);
+    rt.depthTexture = new DepthTexture(w, h, FloatType); this.composer = new EffectComposer(this.renderer, rt); this.composer.renderTarget2.depthTexture = new DepthTexture(w, h, FloatType);      // its own depth: the copy made by the composer would share one
+    this.composer.setPixelRatio(1); this.composer.setSize(w, h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.clouds = null; if (this.quality.cloudSteps) { this.clouds = new CloudPass(this.quality, this.camera.far); this.clouds.setSize(w, h); this.composer.addPass(this.clouds); }
     this.bloom = null;
@@ -84,13 +91,14 @@ export class Pipeline {
       this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace('gl_FragColor = mix(', 'texel.rgb *= min(1.0, 14.0 / max(max(texel.r, texel.g), max(texel.b, 1e-4)));\n\t\t\t\t\tgl_FragColor = mix(');
       this.composer.addPass(this.bloom); }
     this.composer.addPass(new OutputPass());
+    this.fxaa = null; if (this.quality.fxaa) { this.fxaa = new ShaderPass(FXAAShader); this.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); this.composer.addPass(this.fxaa); }      // smooths edges for a fraction of what multisampling costs on finely divided ground
     this.sensor = new ShaderPass(SENSOR_SHADER); this.sensor.uniforms.uRes.value.set(w, h); this.composer.addPass(this.sensor);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   /** Internal render size in pixels (up to 3840x2160). The canvas is stretched to its CSS box by the page. */
   setResolution(w, h) {
     if (w === this.width && h === this.height) return;
-    this.width = w; this.height = h; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.sensor.uniforms.uRes.value.set(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.width = w; this.height = h; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.sensor.uniforms.uRes.value.set(w, h); if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   setQuality(name) { this.qualityName = name; this.quality = QUALITY[name]; this._build(this.width, this.height); }
   /** mode: key of SENSOR_MODES. opts: { polarity: 'white'|'black', reticle, narcissus, grain } */

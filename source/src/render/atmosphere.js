@@ -114,16 +114,19 @@ export class AtmosphereShell {
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
       defines: { ATMO_VIEW_STEPS: quality.atmoViewSteps ?? 12, ATMO_LIGHT_STEPS: quality.atmoLightSteps ?? 4 },
     });
+    // from inside the air the shell sits at a fixed 1,300 km: ground hides it before it is worked out, the Moon and stars still shine through it
+    this.inside = this.material.clone(); this.inside.uniforms = this.uniforms; this.inside.vertexShader = SKY_VERT.replace('#include <logdepthbuf_pars_vertex>', '#include <logdepthbuf_pars_vertex>\nuniform float logDepthBufFC;').replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n  gl_Position.z = (log2(1.3e6) * logDepthBufFC - 1.0) * gl_Position.w;'); this.inside.fragmentShader = SKY_FRAG.replace('#include <logdepthbuf_fragment>', '');
     const seg = 96;
     this.mesh = new Mesh(new SphereGeometry(this.top / Math.cos(Math.PI / seg), seg, seg / 2), this.material);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
     setAtmoUniforms(this.uniforms, atmo, radius);
   }
-  update(planetRel, sunDir, sunColor) {
+  update(planetRel, sunDir, sunColor, altitude = 1e9) {
+    this.mesh.material = altitude < Math.min(this.atmo.top * 0.6, 60e3) && this.radius < 8e6 ? this.inside : this.material;
     // the shell is a child of the planet's root group, which is already placed at planetRel
     updateAtmoUniforms(this.uniforms, planetRel, this.radius, this.top, sunDir, sunColor);
   }
-  dispose() { this.mesh.geometry.dispose(); this.material.dispose(); }
+  dispose() { this.mesh.geometry.dispose(); this.material.dispose(); this.inside.dispose(); }
 }
 
 export function setAtmoUniforms(u, atmo, radius) {

@@ -1,7 +1,8 @@
 // Planet surfaces: where the ground is (height in metres for any direction) and what colour it is.
 // Real bodies read real maps; everything else is generated from a seed. CPU-side and renderer-free:
 // colour maps are returned as raw RGBA pixel arrays.
-import { DEG, clamp, lerp, smoothstep, fbm3, ridged3, cell3, noise3, rng, hash32 } from '../core/math.js';
+import { withPlaces } from './ground.js';
+import { DEG, clamp, lerp, smoothstep, fbm3, ridged3, bowls3, noise3, rng, hash32 } from '../core/math.js';
 
 /** Equirectangular raster with bilinear sampling by direction (body axes). */
 export class EquirectMap {
@@ -21,18 +22,13 @@ export class EquirectMap {
 // number of noise octaves that are still larger than two grid cells at this LOD level
 const octavesFor = (wavelength, cell, max) => clamp(Math.floor(Math.log2(wavelength / (cell * 2))) + 1, 0, max);
 
-function craterField(x, y, z, seed, depth) {
-  const c = cell3(x, y, z, seed), r = 0.18 + 0.3 * c.id;
-  if (c.d < r) { const q = c.d / r; return depth * (0.5 + c.id) * (q * q - 1) + depth * 0.25 * q * q * q * q; }
-  const e = (c.d - r) / 0.09;
-  return depth * 0.25 * (0.5 + c.id) * Math.exp(-e * e);
-}
+const craterField = bowls3;
 function craters(x, y, z, R, cell, seed, scales, weight = 1) {
   let h = 0;
   for (let i = 0; i < scales.length; i++) {
     const [size, depth] = scales[i];
-    if (size < cell * 4) break;
-    const f = R / size; h += craterField(x * f, y * f, z * f, seed + i * 17, depth);
+    if (size < cell * 3) break;
+    const f = R / size; h += craterField(x * f, y * f, z * f, seed + i * 17, depth) * Math.min(1, (size / cell - 3) / 3);
   }
   return h * weight;
 }
@@ -83,7 +79,8 @@ export function moonSurface(def, heightMap) {
     if (o > 0) { const f = R / 3000; h += fbm3(x * f, y * f, z * f, o, 13) * 45; }
     return h;
   };
-  return { height, hasOcean: false, minHeight: lo, maxHeight: def.surface.heightMax };
+  const fine = (x, y, z, cell) => craters(x, y, z, R, cell, 77, [[2600, 110], [700, 50], [180, 15], [45, 4.2], [11, 1.1]], 0.85);      // small craters the measured maps are too coarse to hold
+  return { height, fine, hasOcean: false, minHeight: lo, maxHeight: def.surface.heightMax };
 }
 
 // ------------------------------------------------------------------ Mars (feature model; see README for the data note)
@@ -95,8 +92,17 @@ const MARS_BUMPS = [   // lat, lon, sigma km, height m, flat-top factor
 ].map(([la, lo, s, h, flat]) => ({ d: dirOf(la, lo), s: s * 1e3, h, flat }));
 const MARINERIS = [[-6, -100], [-7.5, -90], [-10, -78], [-13, -66], [-14.2, -58], [-12.5, -46], [-8, -37], [-3, -31]].map(([a, o]) => dirOf(a, o));
 const LOWLAND_POLE = dirOf(68, -152);
-export function marsSurface(def) {
+export function marsSurface(def, mola = null) {
   const R = def.radius;
+  if (mola) {      // NASA's laser altimeter map, with finer craters and roughness added below its 15 km grid
+    const height = (x, y, z, cell) => {
+      let h = mola.sample(x, y, z, 0) * 256 + mola.sample(x, y, z, 1) - 9000; const low = smoothstep(500, -3500, h);
+      const o1 = octavesFor(24e3, cell, 8); if (o1 > 0) { const f = R / 24e3; h += fbm3(x * f, y * f, z * f, o1, 3) * lerp(260, 90, low); }
+      h += craters(x, y, z, R, cell, 55, [[12e3, 300], [3000, 90], [800, 28], [200, 8], [50, 2.5]], lerp(1, 0.3, low)); const o2 = octavesFor(900, cell, 7); if (o2 > 0) { const f = R / 900; h += ridged3(x * f, y * f, z * f, o2, 7) * 30 - 10; } return h;
+    };
+    const fine = (x, y, z, cell) => craters(x, y, z, R, cell, 55, [[800, 26], [200, 8], [50, 2.4], [14, 0.5]], 0.7);
+    return { height, fine, hasOcean: false, minHeight: -8500, maxHeight: 22000 };
+  }
   const height = (x, y, z, cell) => {
     const f0 = R / 900e3, warp = fbm3(x * f0, y * f0, z * f0, octavesFor(900e3, cell, 6), 31);
     const dn = x * LOWLAND_POLE[0] + y * LOWLAND_POLE[1] + z * LOWLAND_POLE[2];
@@ -253,10 +259,13 @@ export function* bakeColorMap(surface, width, height, pixels, rowsPerStep = 8, b
 
 /** Pick the surface model for a body definition. maps: { name: EquirectMap } for real height data. */
 export function createSurface(def, maps = {}) {
+  const s = rawSurface(def, maps); if (!s.flat && ['earth', 'moon', 'mars'].includes(def.id)) { const all = maps.$places || (maps.$places = {}); withPlaces(s, all[def.id] || (all[def.id] = [])); } return s;
+}
+function rawSurface(def, maps) {
   const t = def.surface?.type;
   if (t === 'earth' && maps[def.surface.height]) return earthSurface(def, maps[def.surface.height]);
   if (t === 'moon' && maps[def.surface.height]) return moonSurface(def, maps[def.surface.height]);
-  if (t === 'mars') return marsSurface(def);
+  if (t === 'mars') return marsSurface(def, maps[def.surface.height]);
   if (t === 'gas') return gasSurface(def);
   if (t === 'textured') return texturedSurface(def);
   if (t === 'star') return { height: () => 0, flat: true, hasOcean: false, minHeight: 0, maxHeight: 0 };

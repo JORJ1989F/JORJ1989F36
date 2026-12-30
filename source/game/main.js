@@ -8,6 +8,10 @@ import { EARTH_SITES, MOON_SITES, MARS_SITES } from '../src/universe/solarsystem
 import { Universe } from '../src/universe/procgen.js';
 import { World, StarCatalog } from '../src/universe/world.js';
 import { Pipeline, QUALITY, RESOLUTIONS } from '../src/render/pipeline.js';
+import { SITES, siteStart } from '../src/places/sites.js';
+import { Film } from './film.js';
+import { RingRun } from '../src/places/rings.js';
+import { Place } from '../src/planet/ground.js';
 import { loadMaps } from '../src/render/assets.js';
 import { Director } from '../src/engine/director.js';
 import { Sound } from '../src/audio/sound.js';
@@ -32,7 +36,7 @@ const said = (v) => v && !/^not stated$/i.test(v);
 
 // ---------------------------------------------------------------- save (kept small; survives a missing or full store)
 const KEY = 'unidentified-test-flight-v1';
-const save = Object.assign({ pilot: null, craft: 'tic-tac', drive: 'origin', best: {}, voyages: {}, flown: {}, settings: { size: 'half', res: 'auto', quality: 'medium', stars: false, noon: true, look: 2 } }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = Object.assign({ pilot: null, craft: 'tic-tac', drive: 'origin', best: {}, voyages: {}, flown: {}, places: {}, medals: {}, settings: { size: 'half', res: 'auto', quality: 'medium', stars: false, noon: true, look: 2 } }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* play on without saving */ } };
 const set = save.settings; if (set.look !== 2) Object.assign(set, { res: 'auto', quality: 'medium', look: 2 });      // saves from before the visual upgrade
  for (const k of ['size', 'res', 'quality']) if (Q.get(k)) set[k] = Q.get(k);
@@ -51,7 +55,7 @@ function layout() {
 
 async function main() {
   layout();
-  const { textures, heightMaps, images } = await loadMaps(ASSETS.maps, ['earth_height', 'moon_height']);
+  const { textures, heightMaps, images } = await loadMaps(ASSETS.maps, ['earth_height', 'moon_height', 'mars_height']);
   const stars = new StarCatalog(new Float32Array(b64(ASSETS.stars).buffer), ASSETS.starsMeta), universe = new Universe(ASSETS.galaxies), world = new World({ universe, stars });
   pipeline = new Pipeline(canvas, { quality: QUALITY[set.quality] ? set.quality : 'low' }); layout(); window.addEventListener('resize', layout);
   { const gl = pipeline.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), soft = /swiftshader|llvmpipe|software|basic render/i.test(gpu); window.__gpu = gpu; setGroundSharpness(Q.has('aniso') ? +Q.get('aniso') : soft ? 2 : Math.min(8, pipeline.renderer.capabilities.getMaxAnisotropy())); setGroundImages({ color: images.ground_color, normal: images.ground_normal }, { size: set.quality === 'low' ? 512 : 1024, anisotropy: Q.has('aniso') ? +Q.get('aniso') : soft ? 1 : 8 }); }
@@ -112,6 +116,8 @@ async function main() {
   function toSol() { if (world.galaxy !== universe.milkyWay || !world.system || !world.system.starRecord.isSol) { world.galaxy = universe.milkyWay; world.anchor.copy(universe.solG); world.enterSystem(world.sol, new Vector3()); } }
   function atBody(bodyId, lat, lon, alt, heading = 0.6, hour = 0.55) {
     toSol(); world.system.update(world.time);
+    if (set.noon && (bodyId === 'earth' || bodyId === 'mars') && Math.abs(lat) > 12) {      // the time of year with the best light for this side of the Equator
+      const t0 = world.time, e = world.system.get(bodyId), mon = bodyId === 'mars' ? 57.25 : 30.44; let best = -9, bt = t0; for (let k = -6; k < 6; k++) { world.time = t0 + k * mon * 86400; world.system.update(world.time); const c = world.system.star.pos.clone().sub(e.pos).normalize(), v = c.dot(new Vector3(0, 1, 0).applyQuaternion(e.quat)) * Math.sign(lat) - Math.abs(k) * 0.004; const q = Math.min(v, 0.30); if (q > best) { best = q; bt = world.time; } } world.time = bt; world.system.update(world.time); }
     if (set.noon) { const b0 = world.system.get(bodyId), rate = (b0.def.rot ? b0.def.rot.Wrate : 360) * DEG / 86400, pole = new Vector3(0, 1, 0).applyQuaternion(b0.quat);
       for (let i = 0; i < 3; i++) { const a = latLonToDir(lat, lon).applyQuaternion(b0.quat), c = world.system.star.pos.clone().sub(b0.pos).normalize(); a.addScaledVector(pole, -a.dot(pole)).normalize(); c.addScaledVector(pole, -c.dot(pole)).normalize();
         world.time += (Math.atan2(new Vector3().crossVectors(a, c).dot(pole), a.dot(c)) - hour) / rate; world.system.update(world.time); } }
@@ -119,17 +125,26 @@ async function main() {
     fm.place(b.pos.clone().addScaledVector(d.applyQuaternion(b.quat), b.def.radius + ground + alt), env, heading); if (formation) formation.reset(fm); rig.setMode(rig.mode);
   }
   const HOME = EARTH_SITES[0];                       // the hangar: Mojave Desert
+  // the hundred measured places: tell the engine to lay real ground, then start there
+  const RAD_OF = { earth: 6.371e6, moon: 1.7374e6, mars: 3.3895e6 }, siteData = (id) => (ASSETS.sites || {})[id];
+  const goSite = (s, over = {}) => { const st = { ...siteStart(s, RAD_OF[s.body]), ...over }; if (!over.heading) st.heading -= 0.17;      // the landmark stands beside the craft, not behind it
+    let sun = s.sun || 0; { const az = (sun > 0 ? 270 : 90) * DEG, off = Math.abs(((st.heading - az + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); if (off < 0.95 && Math.abs(sun) > 1) sun = -sun; }      // never straight into the sun
+    atBody(s.body, st.lat, st.lon, st.alt, st.heading, -(sun / 12) * Math.PI); };
+  const nearSites = (body, dir, km) => SITES.filter((s) => s.body === body && siteData(s.id)).map((s) => ({ s, d: Math.acos(clamp(latLonToDir(s.lat, s.lon).dot(dir), -1, 1)) * RAD_OF[body] / 1000 })).filter((q) => q.d < km).sort((a, b) => a.d - b.d);
+  const placeOf = (id) => SITES.find((s) => s.id === id), freeAt = (s) => ({ kind: 'free', id: 'free', name: s.name, brief: s.fact, site: s, go: () => goSite(s), drive: save.drive });
+  async function flyTo(s, extra = {}) { msg.textContent = 'Laying the ground…'; if (siteData(s.id)) await director.loadPlace(s, siteData(s.id)); msg.textContent = ''; startMission({ ...freeAt(s), craft: save.craft, ...extra }); }
   const DEST = [
-    ...EARTH_SITES.map((s) => ({ group: 'Earth', label: s.name, go: () => atBody('earth', s.lat, s.lon, s.alt ?? 800, s.heading), body: 'earth' })),
+    ...EARTH_SITES.filter((s) => !['himalaya', 'hawaii'].includes(s.id)).map((s) => ({ group: 'Earth', label: s.name, go: () => atBody('earth', s.lat, s.lon, s.alt ?? 800, s.heading), body: 'earth' })),
     { group: 'Earth', label: 'Low Earth orbit', go: () => atBody('earth', 30, -60, 400e3), body: 'earth' },
-    ...MOON_SITES.map((s) => ({ group: 'Moon', label: s.name, go: () => atBody('moon', s.lat, s.lon, s.alt ?? 1200, s.heading, 1.0), body: 'moon' })),
-    ...MARS_SITES.map((s) => ({ group: 'Mars', label: s.name, go: () => atBody('mars', s.lat, s.lon, s.alt ?? 2500, s.heading, 0.85), body: 'mars' })),
+    ...MOON_SITES.filter((s) => s.id !== 'tranquility').map((s) => ({ group: 'Moon', label: s.name, go: () => atBody('moon', s.lat, s.lon, s.alt ?? 1200, s.heading, 1.0), body: 'moon' })),
+    ...MARS_SITES.filter((s) => s.id !== 'marineris').map((s) => ({ group: 'Mars', label: s.name, go: () => atBody('mars', s.lat, s.lon, s.alt ?? 2500, s.heading, 0.85), body: 'mars' })),
     ...[['mercury', 6e6], ['venus', 1.4e7], ['jupiter', 2.2e8], ['io', 5e6], ['europa', 4e6], ['ganymede', 6e6], ['saturn', 2.6e8], ['titan', 6e6], ['uranus', 9e7], ['neptune', 9e7], ['pluto', 3e6]].map(([id, alt]) => ({ group: 'Solar system', label: id[0].toUpperCase() + id.slice(1), go: () => atBody(id, 20, 30, alt), body: id })),
     ...[['Rigil Kentaurus', 'Alpha Centauri'], ['Sirius', 'Sirius'], ['Vega', 'Vega'], ['Aldebaran', 'Aldebaran'], ['Alcyone', 'Pleiades (Alcyone)'], ['Antares', 'Antares'], ['Thuban', 'Alpha Draconis (Thuban)'], ['Betelgeuse', 'Betelgeuse (Orion)']].map(([n, l]) => ({ group: 'Stars', label: l, star: stars.find(n) })).filter((d) => d.star != null),
     ...universe.named.filter((g) => g.id !== 'milkyway').map((g) => ({ group: 'Galaxies', label: `${g.name} · ${g.distanceMly < 1 ? (g.distanceMly * 1000).toFixed(0) + ' thousand ly' : g.distanceMly + ' million ly'}`, galaxy: g.id })),
   ];
   // vector from the camera to a navigation target, in metres (universe axes)
   function targetVector(t, camLocal, out) {
+    if (t.ring) return out.copy(t.ring).applyQuaternion(t.on.quat).add(t.on.pos).sub(camLocal);
     if (t.body && world.system && world.system.get(t.body)) return out.copy(world.system.get(t.body).pos).sub(camLocal);
     if (t.body) return out.copy(universe.solG).sub(world.anchor).sub(camLocal);              // back toward the Sun
     if (t.star != null) return out.copy(stars.position(t.star)).multiplyScalar(3.0856775814913673e16).add(universe.solG).add(universe.milkyWay.upos).sub(world.galaxy.upos).sub(world.anchor).sub(camLocal);
@@ -142,7 +157,7 @@ async function main() {
     const f = spec.flight || {}, hov = HOVER_CLASSES.has(spec.flightClass), out = [];
     const T = (id, name, brief, init, tick) => out.push({ id, kind: 'test', name, brief, init, tick, drive: 'asBuilt' });
     if (spec.flightClass === 'balloon') T('drift', 'Ride the wind', 'Climb 300 m with ballast (R), then let the wind carry you 500 m from the release point. There is no sideways steering.', (m) => { m.h0 = fm.telemetry.altitudeMSL; }, (m) => { const d = m.rel.length(), up = fm.telemetry.altitudeMSL - m.h0; return { p: Math.min(1, up / 300) * 0.5 + Math.min(1, d / 500) * 0.5, done: up >= 300 && d >= 500 }; });
-    else if (spec.flightClass === 'rocket') T('orbit', 'Reach orbit', 'Full throttle (+), then pitch over gently (W) once clear of the pad. Pass 100 km high at 7 km/s or more.', () => {}, () => ({ p: Math.min(1, fm.telemetry.altitudeMSL / 1e5) * 0.5 + Math.min(1, fm.vs.length() / 7000) * 0.5, done: fm.telemetry.altitudeMSL > 1e5 && fm.vs.length() > 7000 }));
+    else if (spec.flightClass === 'rocket') T('orbit', 'Reach orbit', 'Full throttle (+). Hands off, the guidance flies the turn for you; touch the stick and it is yours. Pass 100 km high at 7 km/s or more.', () => {}, () => ({ p: Math.min(1, fm.telemetry.altitudeMSL / 1e5) * 0.5 + Math.min(1, fm.vs.length() / 7000) * 0.5, done: fm.telemetry.altitudeMSL > 1e5 && fm.vs.length() > 7000 }));
     else {
       if (hov) T('hover', 'Hold a hover', 'Stay within 5 m of where you start for 20 seconds.', (m) => { m.t = 0; }, (m, dt) => { m.t = m.rel.length() < 5 ? m.t + dt : 0; return { p: m.t / 20, done: m.t >= 20 }; });
       else T('level', 'Hold height', 'Hold within 30 m of your starting height for 30 seconds.', (m) => { m.t = 0; m.h0 = fm.telemetry.altitudeMSL; }, (m, dt) => { m.t = Math.abs(fm.telemetry.altitudeMSL - m.h0) < 30 ? m.t + dt : 0; return { p: m.t / 30, done: m.t >= 30 }; });
@@ -163,23 +178,40 @@ async function main() {
   ];
   function startMission(m) {
     mission = { ...m, time: 0, done: false, failed: false, progress: null, rel: new Vector3(), s: {}, fromHangar: !m.go && m.kind !== 'sighting' };
-    toastT = 0; $('toast').style.display = 'none';
+    toastT = 0; $('toast').style.display = 'none'; endRun();
     if (m.craft && m.craft !== fm.spec.id) { save.craft = m.craft; setCraft(m.craft, m.drive || save.drive); } else setCraft(save.craft, m.drive || save.drive);
-    const above = m.kind === 'sighting' && /(above|over) (the )?cloud/i.test(m.sighting.description || ''); director.cloudMore = above ? 0.55 : 0;      // the account says there was a deck below
+    const above = m.kind === 'sighting' && /(above|over) (the )?cloud/i.test(m.sighting.description || ''); director.cloudMore = above ? 0.55 : m.site ? m.site.clouds ?? -0.14 : 0;      // the account says there was a deck below
     foot = null; if (save.pilot && (!figure || figure.data.id !== save.pilot)) setFigure(save.pilot); target = m.target || null; rig.setMode('chase'); rig.zoom = 1; rig.yaw = 0; rig.pitch = 0.18;
     if (m.kind === 'sighting') { const s = m.sighting, p = s.site.precision;
       if (p === 'orbit') atBody('earth', 0, -30, 400e3); else if (p === 'space') atBody('earth', 0, -30, 1.9e8); else atBody('earth', s.site.lat ?? 28, s.site.lon ?? -45, s.altitudeM ?? (above ? 11200 : 2500));
       setCam(s.sensor === 'ir' && /\b(dark|black)\b/i.test(s.description || '') ? 2 : Math.max(0, ['video', 'ir', 'x', 'swir', 'nvg', 'film', 'handheld'].indexOf(s.sensor))); if (s.sensor === 'ir' || s.sensor === 'swir') rig.setMode('sensor'); else if (s.sensor === 'handheld' || s.sensor === 'film') rig.setMode('ground');
     } else if (m.go) { m.go(); setCam(0); } else { const start = fm.spec.flightClass === 'rocket' ? 1 : HOVER_CLASSES.has(fm.spec.flightClass) || fm.spec.flightClass === 'balloon' ? 30 : 1200; atBody('earth', HOME.lat, HOME.lon, m.drive === 'origin' ? 30 : start); setCam(0); }
     mission.start = fm.pos.clone(); mission.body = env.sample(fm.pos).body; mission.startRel = mission.body ? fm.pos.clone().sub(mission.body.pos).applyQuaternion(mission.body.quat.clone().invert()) : null;
-    if (m.init) m.init(mission.s); save.flown[fm.spec.id] = true; persist(); show('flight');
+    if (m.init) m.init(mission.s); save.flown[fm.spec.id] = true; persist(); if (m.kind === 'rings') startRun(m.site); show('flight');
+  }
+  // ring races and the explorer log
+  let run = null; const craftBody = new Vector3(), runSpeed = () => (fm.drive === 'origin' ? 200 : Math.min(fm.f.cruise || 40, 200)), endRun = () => { if (run) { run.dispose(); run = null; } };
+  function startRun(s) {
+    endRun(); const body = world.system.get(s.body), surf = director.surfaceFor(body.def), all = (heightMaps.$places || {})[s.body] || [], fr = all.find((p) => p.id === s.id) || new Place(s, { f: [1e3, 2, 0, 1], w: [2e3, 2, 0, 1] }, { f: new Uint8Array(4), w: new Uint8Array(4) }, RAD_OF[s.body]);
+    run = new RingRun(pipeline.scene, s, fr, surf, RAD_OF[s.body], Math.max(hull.radius * 3.2, 26)); const p0 = run.pts[0], p1 = run.pts[1], dir = p1.clone().sub(p0).normalize(), at = p0.clone().addScaledVector(dir, -Math.max(260, run.radius * 7)), up0 = at.clone().normalize(); const g = Math.max(surf.height(up0.x, up0.y, up0.z, 2), surf.hasOcean ? surf.seaLevel : -1e9) + RAD_OF[s.body] + 30 + hull.radius; if (at.length() < g) at.setLength(g);
+    fm.place(at.applyQuaternion(body.quat).add(body.pos), env, 0); const e = env.sample(fm.pos), to = p0.clone().applyQuaternion(body.quat).add(body.pos).sub(fm.pos), east = new Vector3(0, 1, 0).applyQuaternion(body.quat).cross(e.up).normalize(), north = new Vector3().crossVectors(e.up, east); fm.place(fm.pos.clone(), env, Math.atan2(to.dot(east), to.dot(north))); if (formation) formation.reset(fm); if (fm.drive === 'origin') fm.speedSetting = clamp(Math.cbrt(170 / Math.max(e.nearestDistance * 0.55, 60)), 0.2, 1); rig.setMode(rig.mode);
+  }
+  function tickPlaces(dt) {
+    const e = env.sample(fm.pos); if (!e.body || !RAD_OF[e.body.def.id]) return; craftBody.copy(fm.pos).sub(e.body.pos).applyQuaternion(tq2.copy(e.body.quat).invert());
+    if ((tickPlaces.t = (tickPlaces.t || 0) - dt) < 0) { tickPlaces.t = 0.5; for (const { s, d } of nearSites(e.body.def.id, craftBody.clone().normalize(), 200)) if (!save.places[s.id] && d < Math.max(1.2, s.view[1] * 0.45) && e.altitude < Math.max(3000, s.view[2] * 2.5)) { save.places[s.id] = 1; persist(); const n = SITES.filter((q) => save.places[q.id]).length; toast(`Found: ${s.name} · ${n} of ${SITES.length}\n${s.fact}`, 9); sound.hit('ring'); break; } }
+    if (!run) { if (mission && mission.kind === 'rings' && mission.done) target = null; return; }
+    const r = run.tick(dt, craftBody), left = run.pts.length - run.i; target = left ? { label: `Ring ${run.i + 1} of ${run.pts.length}`, ring: run.pts[run.i], on: e.body } : null; if (mission) mission.progress = run.i / run.pts.length;
+    if (r === 'pass') { sound.hit('ring'); if (run.i === 1) toast('Clock running', 1.2); }
+    if (r === 'done') { const t = +run.time.toFixed(1), v = runSpeed(), m = run.medal(t, v), key = `${run.site.id}:${fm.drive === 'origin' ? 'origin' : fm.spec.id}`, old = save.medals[key], rank = { gold: 3, silver: 2, bronze: 1 }; if (!old || t < old.t) save.medals[key] = { t, m: m || (old && old.m) || null }; persist(); sound.hit('done'); const p = run.par(v); toast(`${m ? m[0].toUpperCase() + m.slice(1) + ' medal' : 'Finished'} · ${t} s${old ? ` · best ${Math.min(old.t, t)} s` : ''}\nGold ${p[0].toFixed(0)} s · silver ${p[1].toFixed(0)} s · bronze ${p[2].toFixed(0)} s`, 9); void rank; mission.done = true; mission.progress = 1; endRun(); }
   }
   function tickMission(dt) {
+    if (fm.telemetry.event === 'stage') { fm.telemetry.event = null; toast('Stage one away. Second engine lit.', 3); sound.hit('thud'); } if (fm.telemetry.stall && !tickMission.st) toast('STALL: nose down, add speed', 2); tickMission.st = fm.telemetry.stall;
+    tickPlaces(dt);
     if (!mission) return;
     mission.time += dt;
     // voyages only count when flown all the way from the hangar
     for (const v of VOYAGES) if (mission.fromHangar && !save.voyages[v.id] && fm.drive === 'origin' && v.check()) { save.voyages[v.id] = Math.round(mission.time); persist(); toast(`Voyage logged: ${v.name}`); }
-    if (mission.done) return;
+    if (mission.kind === 'rings' || mission.done) return;
     if (mission.body && mission.startRel) mission.rel.copy(fm.pos).sub(mission.body.pos).applyQuaternion(mission.body.quat.clone().invert()).sub(mission.startRel); mission.s.rel = mission.rel;
     let r = null;
     if (mission.kind === 'test') r = mission.tick(mission.s, dt);
@@ -192,6 +224,9 @@ async function main() {
   }
 
   // ---------------------------------------------------------------- screens
+  let pickPlace = SITES[0].id, placeGroup = '';
+  const placeCard = (s) => { const bod = { earth: 'Earth', moon: 'The Moon', mars: 'Mars' }[s.body], ll = `${Math.abs(s.lat).toFixed(3)}° ${s.lat < 0 ? 'S' : 'N'}, ${Math.abs(s.lon).toFixed(3)}° ${s.lon < 0 ? 'W' : 'E'}`, best = Object.entries(save.medals).filter(([k]) => k.startsWith(s.id + ':')).sort((a, b) => a[1].t - b[1].t)[0], hi = (ASSETS.sites || {})[s.id];
+    return `<div class="info"><h3>${esc(s.name)}</h3><span class="tag">${bod}</span><span class="tag">${esc(s.region)}</span>${save.places[s.id] ? '<span class="tag">Found</span>' : ''}<p style="margin:5px 0">${esc(s.fact)}</p><dl><dt>Position</dt><dd>${ll}</dd>${hi && hi.top != null ? `<dt>Highest ground near it</dt><dd>${Math.round(hi.top).toLocaleString()} m (${Math.round(hi.top / FT).toLocaleString()} ft)</dd>` : ''}<dt>Ground</dt><dd>${s.body === 'earth' ? 'Measured elevation, about 90 m grid' : s.body === 'moon' ? 'NASA LRO laser altimeter, about 470 m grid' : 'NASA MOLA laser altimeter, about 460 m grid'}</dd>${best ? `<dt>Best ring race</dt><dd>${best[1].t} s${best[1].m ? ' · ' + best[1].m : ''}</dd>` : ''}</dl><p style="margin:6px 0 0;color:var(--dim)">Fly close to the landmark to log it as found. A ring race is a timed course around it.</p></div>`; };
   let pickFam = '', pickQ = '', missionTab = 'tests', sightType = '';
   const showcase = (what) => {             // menus keep the engine running behind them
     if (what === 'title') { atBody('earth', 24, 12, 1.15e7, 0.6, 1.15); const e = world.system.get('earth'), to = e.pos.clone().sub(fm.pos).normalize(), side = new Vector3().crossVectors(to, new Vector3(0, 1, 0)).normalize(); fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), to.addScaledVector(side, -0.40).addScaledVector(new Vector3(0, 1, 0), 0.10).normalize()); rig.setMode('cockpit'); rig.yaw = 0; rig.pitch = 0.18; }
@@ -211,9 +246,9 @@ async function main() {
     screen = name; input.pressed.clear(); const inFlight = name === 'flight'; ui.className = inFlight ? '' : 'on' + (name === 'title' ? ' title' : ''); hud.className = inFlight ? 'on' : ''; if (inFlight) { ui.innerHTML = ''; canvas.focus(); return; }
     const pilot = aliens.find((a) => a.id === save.pilot), spec = craftCat.get(save.craft) || craftCat.list[0];
     if (name === 'title') { setCam(0); setFigure(null); showcase('title'); const v = Object.keys(save.voyages).length, b = Object.keys(save.best).length;
-      ui.innerHTML = `<h1>Unidentified<small>Test Flight</small></h1><p>Choose one of 500 reported beings, fly all 18 kinds of object from the released videos, recreate 285 sightings where they happened, then leave Earth for any galaxy.</p>
+      ui.innerHTML = `<h1>Unidentified<small>Test Flight</small></h1><p>Choose one of 500 reported beings, fly all 18 kinds of object from the released videos, recreate 285 sightings where they happened, explore 100 real places on Earth, the Moon and Mars, then leave for any galaxy.</p>
         <div class="menu"><button class="primary" data-go="${pilot ? 'craft' : 'pilot'}">${pilot ? 'Continue as ' + esc(pilot.name) : 'Start'}</button><button data-go="pilot">Choose pilot</button><button data-go="settings">Settings</button><button data-go="codex">Sources and notes</button></div>
-        <p style="font-size:11px;margin-top:12px">${b} tests passed · ${v} of ${VOYAGES.length} voyages logged · ${Object.keys(save.flown).length} of 18 craft flown</p><p style="font-size:10px;margin:2px 0 0;opacity:.75">Produced by Jack Orville Rose Jr 2026</p>`; return; }
+        <p style="font-size:11px;margin-top:12px">${b} tests passed · ${Object.keys(save.places || {}).length} of ${SITES.length} places found · ${v} of ${VOYAGES.length} voyages logged · ${Object.keys(save.flown).length} of 18 craft flown</p><p style="font-size:10px;margin:2px 0 0;opacity:.75">Produced by Jack Orville Rose Jr 2026</p>`; return; }
     if (name === 'pilot') { showcase('pilot'); hull.object.visible = false; const fams = [...new Set(aliens.map((a) => a.family))];
       const list = aliens.filter((a) => (!pickFam || a.family === pickFam) && (!pickQ || a.name.toLowerCase().includes(pickQ)));
       const cur = aliens.find((a) => a.id === (ui.dataset.pick || save.pilot)) || list[0]; if (cur && (!figure || figure.data.id !== cur.id)) setFigure(cur.id);
@@ -233,15 +268,17 @@ async function main() {
           <p style="margin:5px 0">${esc(t.Description)}</p><dl>${[['Build', t['Build concept']], ['Hardest problem', t['Hardest problem']], ['Steering', f['How to steer it']], ['Cruise / top', `${esc(f['Cruise speed (mph)'])} / ${esc(f['Top speed (mph)'])} mph`], ['Turn pull', `${esc(f['Sideways pull in turns (g)'])} g`], ['Ceiling', `${esc(typeof f['Ceiling (ft)'] === 'number' ? f['Ceiling (ft)'].toLocaleString() : f['Ceiling (ft)'])} ft`], ['If steering fails', f['If steering fails']], ['Closest real craft', f['Closest real craft']], ['Official finding', t['Official finding']]].filter(([, v]) => said(v) && !/undefined/.test(v)).map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Cruise / top' || k === 'Turn pull' || k === 'Ceiling' ? v : esc(v)}</dd>`).join('')}</dl>
           <p style="margin:6px 0 0;color:var(--dim)">Build and flight figures are the workbook's design estimates, not official findings.</p></div></div></div>`;
       const sel = ui.querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' }); return; }
-    if (name === 'mission') { const cards = testCards(flyable(spec)), ss = sight.filter((s) => (sightType === 'all' ? true : s.craftId === spec.id));
+    if (name === 'mission') { const cards = testCards(flyable(spec)), groups = [...new Set(SITES.map((s) => s.group))], ps = SITES.filter((s) => !placeGroup || s.group === placeGroup), cur = placeOf(pickPlace) && ps.some((s) => s.id === pickPlace) ? placeOf(pickPlace) : ps[0], found = SITES.filter((s) => save.places[s.id]).length, medalOf = (s) => { const m = Object.entries(save.medals).filter(([k, v]) => k.startsWith(s.id + ':') && v.m).map(([, v]) => v.m); return ['gold', 'silver', 'bronze'].find((x) => m.includes(x)); }, ss = sight.filter((s) => (sightType === 'all' ? true : s.craftId === spec.id));
       const body = missionTab === 'tests' ? cards.map((c) => `<button data-test="${c.id}">${esc(c.name)}${save.best[spec.id + ':' + c.id] ? ` ✓ ${save.best[spec.id + ':' + c.id]} s` : ''}<small>${esc(c.brief)}</small></button>`).join('') + (said(spec.sheet.type['First test']) ? `<p style="padding:6px 8px;color:var(--dim);font-size:11.5px">Workbook first test: ${esc(spec.sheet.type['First test'])}</p>` : '')
         : missionTab === 'sightings' ? ss.map((s) => `<button data-sight="${s.id}">${s.official ? '●' : '○'} ${esc(s.title)}${save.best[(s.craftId) + ':' + s.id] ? ' ✓' : ''}<small>${esc(s.where)} · ${esc(s.dateSeen || s.year || 'date not stated')} · ${esc(s.filmedBy)}</small></button>`).join('')
         : missionTab === 'voyages' ? VOYAGES.map((v) => `<button data-voy="${v.id}">${esc(v.name)}${save.voyages[v.id] != null ? ' ✓' : ''}<small>${esc(v.brief)} Origin drive, from the hangar.</small></button>`).join('')
+        : missionTab === 'places' ? ps.map((s) => `<button data-place="${s.id}" class="${cur && s.id === cur.id ? 'sel' : ''}">${esc(s.name)}${save.places[s.id] ? ' ✓' : ''}${medalOf(s) ? ` <span class="medal ${medalOf(s)}"></span>` : ''}<small>${esc(s.region)}</small></button>`).join('')
         : DEST.map((d, k) => `<button data-dest="${k}">${esc(d.group)} · ${esc(d.label)}<small>${d.go ? 'Start there' : 'Start at the hangar with this as your navigation target'}</small></button>`).join('');
-      ui.innerHTML = `<div class="split three"><div class="col"><h2>${esc(spec.name)}</h2><div class="tools">${[['tests', 'Test cards'], ['sightings', 'Sightings'], ['voyages', 'Voyages'], ['free', 'Free flight']].map(([k, l]) => `<button data-tab="${k}" class="${k === missionTab ? 'sel' : ''}">${l}</button>`).join('')}</div>
+      ui.innerHTML = `<div class="split three"><div class="col"><h2>${esc(spec.name)}</h2><div class="tools">${[['tests', 'Test cards'], ['sightings', 'Sightings'], ['places', 'Places'], ['voyages', 'Voyages'], ['free', 'More']].map(([k, l]) => `<button data-tab="${k}" class="${k === missionTab ? 'sel' : ''}">${l}</button>`).join('')}</div>
         ${missionTab === 'sightings' ? `<div class="tools"><select id="stype"><option value="">This craft's videos (${sight.filter((s) => s.craftId === spec.id).length})</option><option value="all" ${sightType === 'all' ? 'selected' : ''}>All 285 videos</option></select></div>` : ''}
-        <div class="list">${body || '<p style="padding:8px;color:var(--dim)">None for this craft.</p>'}</div><div class="foot"><button data-go="craft">Back</button></div></div>
-        <div class="mid"></div><div class="col facts"><div class="info"><h3>${missionTab === 'tests' ? 'Test cards' : missionTab === 'sightings' ? 'Recreate a sighting' : missionTab === 'voyages' ? 'Voyages' : 'Free flight'}</h3><p style="margin:4px 0 0">${missionTab === 'tests' ? 'Flown with the craft as the workbook says it could be built today: its real speed, turn, climb, ceiling, fuel and failure limits.' : missionTab === 'sightings' ? 'Starts where the video was filmed, with the matching craft and the camera that filmed it. Hold the reported height near the site for the length of the clip. ● official release, ○ other footage.' : missionTab === 'voyages' ? 'Flown with the origin drive: no wings, no air needed. The speed range (+ / −) stretches from walking pace to crossing between galaxies.' : 'Go anywhere. Places in the solar system can be started from directly; stars and galaxies are set as a navigation target to fly to.'}</p></div></div></div>`; return; }
+        ${missionTab === 'places' ? `<div class="tools"><select id="pgroup"><option value="">All ${SITES.length} places · ${found} found</option>${groups.map((g) => `<option ${g === placeGroup ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>` : ''}
+        <div class="list">${body || '<p style="padding:8px;color:var(--dim)">None for this craft.</p>'}</div><div class="foot">${missionTab === 'places' && cur ? `<button class="primary" data-fly="${cur.id}">Fly there</button><button data-race="${cur.id}">Ring race</button>` : ''}<button data-go="craft">Back</button></div></div>
+        <div class="mid"></div><div class="col facts">${missionTab === 'places' && cur ? placeCard(cur) : ''}<div class="info" ${missionTab === 'places' ? 'style="display:none"' : ''}><h3>${missionTab === 'tests' ? 'Test cards' : missionTab === 'sightings' ? 'Recreate a sighting' : missionTab === 'voyages' ? 'Voyages' : 'Free flight'}</h3><p style="margin:4px 0 0">${missionTab === 'tests' ? 'Flown with the craft as the workbook says it could be built today: its real speed, turn, climb, ceiling, fuel and failure limits.' : missionTab === 'sightings' ? 'Starts where the video was filmed, with the matching craft and the camera that filmed it. Hold the reported height near the site for the length of the clip. ● official release, ○ other footage.' : missionTab === 'voyages' ? 'Flown with the origin drive: no wings, no air needed. The speed range (+ / −) stretches from walking pace to crossing between galaxies.' : 'Go anywhere. Worlds in the solar system can be started from directly; stars and galaxies are set as a navigation target to fly to.'}</p></div></div></div>`; if (missionTab === 'places') { const sel = ui.querySelector('.list .sel'); if (sel) sel.scrollIntoView({ block: 'nearest' }); } return; }
     if (name === 'settings' || name === 'paused') { const opt = (id, cur, items) => `<select id="${id}">${items.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
       ui.innerHTML = `<div class="sheet"><h2>${name === 'paused' ? 'Paused' : 'Settings'}</h2>${name === 'paused' ? `<div class="menu" style="margin-bottom:10px"><button class="primary" data-go="flight">Resume</button>${mission && mission.kind !== 'free' ? '<button data-act="restart">Restart this test</button>' : ''}<button data-act="home">Return to the hangar on Earth</button><button data-go="mission">Choose another test</button><button data-go="craft">Change craft</button><button data-go="title">Quit to title</button></div>` : ''}
         <div class="row"><label>Window size</label>${opt('s-size', set.size, [['third', '⅓ of the screen'], ['half', '½ of the screen'], ['twothirds', '⅔ of the screen'], ['full', 'Full screen']])}</div>
@@ -265,13 +302,16 @@ async function main() {
     if (d.test) { const c = testCards(flyable(spec)).find((x) => x.id === d.test); return startMission({ ...c, craft: spec.id }); }
     if (d.sight) { const s = sight.find((x) => x.id === d.sight); return startMission({ kind: 'sighting', id: s.id, name: s.title, brief: `${s.description} ${said(s.capability) ? s.capability + '.' : ''}`, sighting: s, craft: s.craftId || spec.id, drive: save.drive }); }
     if (d.voy) { const v = VOYAGES.find((x) => x.id === d.voy); return startMission({ kind: 'free', id: v.id, name: v.name, brief: v.brief, target: v.target, drive: 'origin', craft: spec.id }); }
+    if (d.place) { pickPlace = d.place; return show('mission'); }
+    if (d.fly) return flyTo(placeOf(d.fly), { craft: spec.id });
+    if (d.race) return flyTo(placeOf(d.race), { kind: 'rings', id: 'rings', name: placeOf(d.race).name + ': ring race', brief: 'Fly through each ring. The clock starts at the first one.', craft: spec.id });
     if (d.dest) { const t = DEST[+d.dest]; return startMission({ kind: 'free', id: 'free', name: t.label, brief: t.go ? '' : 'Follow the marker. Raise the speed range with + as the distance grows.', go: t.go, target: t.go ? null : t, drive: save.drive, craft: spec.id }); }
-    if (d.act === 'restart') return startMission(mission);
+    if (d.act === 'restart') return mission.site ? flyTo(mission.site, mission.kind === 'rings' ? { kind: 'rings', id: 'rings', name: mission.name, brief: mission.brief, craft: spec.id } : {}) : startMission(mission);
     if (d.act === 'home') return startMission({ kind: 'free', id: 'free', name: 'Hangar', brief: '', drive: save.drive, craft: spec.id });
-    if (d.act === 'wipe') { save.best = {}; save.voyages = {}; save.flown = {}; save.pilot = null; persist(); show('title'); }
+    if (d.act === 'wipe') { save.best = {}; save.voyages = {}; save.flown = {}; save.places = {}; save.medals = {}; save.pilot = null; persist(); show('title'); }
   });
   ui.addEventListener('change', (e) => { const t = e.target;
-    if (t.id === 'fam') { pickFam = t.value; delete ui.dataset.pick; return show('pilot'); } if (t.id === 'stype') { sightType = t.value; return show('mission'); }
+    if (t.id === 'fam') { pickFam = t.value; delete ui.dataset.pick; return show('pilot'); } if (t.id === 'stype') { sightType = t.value; return show('mission'); } if (t.id === 'pgroup') { placeGroup = t.value; return show('mission'); }
     if (t.id === 's-sound') { set.sound = t.value; sound.setVolume({ off: 0, quiet: 0.25, normal: 0.6, loud: 1 }[t.value]); } if (t.id === 's-size') set.size = t.value; if (t.id === 's-res') { set.res = t.value; scaleDown = 1; auto = { k: 0.667, top: 1, up: 0, down: 0 }; } if (t.id === 's-stars') { set.stars = t.value === 'true'; director.setConstellations(set.stars); } if (t.id === 's-noon') set.noon = t.value === 'true'; if (t.id === 's-drive') save.drive = t.value;
     if (t.id === 's-quality') { set.quality = t.value; pipeline.setQuality(t.value); director._clear(); director._sys = null; setCam(camIdx); }
     persist(); layout(); });
@@ -305,7 +345,7 @@ async function main() {
     if (pad.hit.has(13)) step(1); else if (pad.hit.has(12)) step(-1);
     const cycle = (sel, d) => { sel.selectedIndex = (sel.selectedIndex + d + sel.options.length) % sel.options.length; const id = sel.id; sel.dispatchEvent(new Event('change', { bubbles: true })); const again = $(id); if (again) again.focus(); };
     if (el && el.tagName === 'SELECT' && (pad.hit.has(14) || pad.hit.has(15) || pad.hit.has(0))) return cycle(el, pad.hit.has(14) ? -1 : 1);
-    if (pad.hit.has(0)) { if (i < 0) return step(0); const key = el.dataset.pick ? ['pick', el.dataset.pick] : el.dataset.craft ? ['craft', el.dataset.craft] : el.dataset.tab ? ['tab', el.dataset.tab] : null; el.click(); if (key) { const again = ui.querySelector(`[data-${key[0]}="${key[1]}"]`); if (again) again.focus(); } return; }
+    if (pad.hit.has(0)) { if (i < 0) return step(0); const key = el.dataset.pick ? ['pick', el.dataset.pick] : el.dataset.craft ? ['craft', el.dataset.craft] : el.dataset.tab ? ['tab', el.dataset.tab] : el.dataset.place ? ['place', el.dataset.place] : null; el.click(); if (key) { const again = ui.querySelector(`[data-${key[0]}="${key[1]}"]`); if (again) again.focus(); } return; }
     if (pad.hit.has(1) || pad.hit.has(8)) { const back = ui.querySelector('[data-go=flight]') || [...ui.querySelectorAll('button')].find((b) => b.textContent === 'Back'); if (back) back.click(); return; }
     if (pad.hit.has(4) || pad.hit.has(5)) { const tabs = [...ui.querySelectorAll('[data-tab]')]; if (tabs.length) { const k = tabs.findIndex((t) => t.classList.contains('sel')); tabs[(k + (pad.hit.has(5) ? 1 : -1) + tabs.length) % tabs.length].click(); } }
     if (pad.hit.has(9) && screen === 'paused') show('flight');
@@ -313,20 +353,21 @@ async function main() {
   const PAD_KEYS = 'Left stick move · Right stick turn / climb · Triggers speed · RB surge · B brake · Y view · X camera · LB drive · D-pad up get out · Start menu';
 
   // ---------------------------------------------------------------- loop
-  let last = performance.now(), acc = 0, frames = 0, fps = 0, slow = 0, n = 0; const rel = new Vector3(), cam = new Vector3(), up = new Vector3(), tq = new Quaternion(), tv = new Vector3(), idle = emptyControls(), vdir = new Vector3(0, 0, -1), gp = new Vector3(), genv = {}, zero = new Vector3(); let turn = 0;
+  let last = performance.now(), acc = 0, frames = 0, fps = 0, slow = 0, n = 0; const rel = new Vector3(), cam = new Vector3(), up = new Vector3(), tq = new Quaternion(), tv = new Vector3(), idle = emptyControls(), vdir = new Vector3(0, 0, -1), gp = new Vector3(), genv = {}, zero = new Vector3(); let turn = 0, siteT = 0;
   window.__game = { errors: [], ready: false, get screen() { return screen; }, get mission() { return mission; }, save, pipeline };
   // hooks for the automated smoke test
   window.__game.run = (craft, i = 0) => { save.craft = craft; setCraft(craft); const c = testCards(flyable(craftCat.get(craft))); startMission({ ...c[Math.min(i, c.length - 1)], craft }); return c.length; };
   window.__game.sight = (i) => { const s2 = sight[i]; startMission({ kind: 'sighting', id: s2.id, name: s2.title, brief: s2.description, sighting: s2, craft: s2.craftId, drive: 'origin' }); };
   window.__game.pilotView = (id) => { ui.dataset.pick = id; show('pilot'); }; window.__game.craftView = (id) => { save.craft = id; show('craft'); };
   window.__game.dest = (k) => { const t = DEST[k]; startMission({ kind: 'free', id: 'free', name: t.label, brief: '', go: t.go, target: t.go ? null : t, drive: 'origin', craft: save.craft }); };
-  window.__game.destinations = () => DEST.map((d) => d.group + ' · ' + d.label); window.__game.firstOfFamily = () => { const o = {}; for (const a of aliens) if (!(a.family in o)) o[a.family] = a.id; return o; };
+  window.__game.site = (id, extra) => flyTo(SITES.find((s) => s.id === id), { drive: 'origin', ...extra }); window.__game.sites = SITES.map((s) => s.id); window.__game.rings = (id, extra) => flyTo(placeOf(id), { kind: 'rings', id: 'rings', name: placeOf(id).name + ': ring race', brief: '', drive: 'origin', ...extra }); window.__game.run2 = () => run; window.__game.destinations = () => DEST.map((d) => d.group + ' · ' + d.label); window.__game.firstOfFamily = () => { const o = {}; for (const a of aliens) if (!(a.family in o)) o[a.family] = a.id; return o; };
   // capture helper: start a free flight already at a galaxy (in play you fly there with the origin drive)
   window.__game.galaxyView = (id, above, out) => { startMission({ kind: 'free', id: 'free', name: universe.galaxy(id).name, brief: '', drive: 'origin', craft: save.craft, go: () => { const g = universe.galaxy(id); world.jumpToGalaxy(g, g.normal.clone().multiplyScalar(g.radius * above).add(new Vector3(1, 0, 0).applyQuaternion(g.orient).multiplyScalar(g.radius * out)), fm.pos); fm.place(new Vector3(), env, 0);
     fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), g.normal.clone().multiplyScalar(-above).add(new Vector3(-out, 0, 0).applyQuaternion(g.orient)).normalize()); } }); };
   window.__game.lookAt = (id) => { const b = world.system && world.system.get(id); if (b) { fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), b.pos.clone().sub(fm.pos).normalize()); rig.setMode('cockpit'); rig.yaw = 0; rig.pitch = 0.18; } };
   window.__game.at = (body, lat, lon, alt, heading = 0.6, hour = 0.55, craft = save.craft) => startMission({ kind: 'free', id: 'free', name: '', brief: '', go: () => atBody(body, lat, lon, alt, heading, hour), drive: 'origin', craft });
   window.__game.foot = toggleFoot; window.__game.fx = fx; window.__game.sound = sound; window.__game.fm = () => fm; window.__game.figure = () => figure; window.__game.rig = rig; window.__game.setCam = setCam; window.__game.keys = (on) => { showKeys = on; };
+  const film = new Film({ world, env, director, rig, save, placeOf, flyTo, startMission, atBody, fm: () => fm, hull: () => hull, members: () => members, formation: () => formation }); window.__game.film = film; window.__game.frame = frame; window.__game.sightings = sight; window.__game.fx = fx;
   window.__game.director = director; window.__game.pad = pad; window.__game.show = show; window.__game.count = { craft: craftCat.list.length, sight: sight.length, aliens: aliens.length };
   // Sharpness adapts to the machine: more pixels while it keeps up, fewer before it stutters, then lighter effects as a last step.
   function adapt() {
@@ -340,7 +381,7 @@ async function main() {
   }
   let greyed = false, greyBase = [1, 0, 1];
   function frame(now) {
-    requestAnimationFrame(frame); if (lost || window.__freeze) return;
+    if (!window.__manual) requestAnimationFrame(frame); if (lost || window.__freeze) return;
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     try {
       const flying = screen === 'flight'; readPad(dt);
@@ -356,14 +397,14 @@ async function main() {
         if (input.keys.has('KeyH') && input.pressed.has('KeyH')) showKeys = !showKeys;
         if (input.mouse.down && !foot) rig.look(input.mouse.dx * 0.005, input.mouse.dy * 0.004);
         if (fm.drive !== 'origin' && input.mouse.wheel) rig.zoomBy(Math.pow(1.15, input.mouse.wheel)); if (input.keys.has('BracketLeft')) rig.zoomBy(1 - dt); if (input.keys.has('BracketRight')) rig.zoomBy(1 + dt);
-        if (foot) { world.update(dt, fm.pos); walk(dt); tickMission(dt); } else {
+        if (film.on) { world.update(dt, fm.pos); film.move(dt); } else if (foot) { world.update(dt, fm.pos); walk(dt); tickMission(dt); } else {
         const ctl = readControls(input, schemeFor(fm.spec, fm.drive), ctlState, dt); for (const h of hold) { const [k, v] = h.split(':'); ctl[k] = +v; }
         world.update(dt, fm.pos); fm.step(dt, ctl, env); if (formation) formation.update(dt, fm, 1); tickMission(dt); }
       } else if (screen === 'paused') { /* frozen */ } else { void idle; if (screen === 'pilot' || screen === 'craft') rig.yaw += dt * 0.25; else if (screen === 'title') { tq.setFromAxisAngle(up.set(0, 1, 0), dt * 0.004); fm.quat.premultiply(tq); } }
       const e = env.sample(fm.pos); up.copy(e.body && e.altitude < e.body.def.radius * 2 ? e.up : tv.set(0, 1, 0).applyQuaternion(fm.quat));
       const showFig = figure && (screen === 'pilot' || screen === 'craft');
       const menu3d = screen === 'pilot' || screen === 'craft' || screen === 'mission', title = screen === 'title';
-      if (menu3d) menuCamera(up, director.state.sunDir, dt); else if (!foot) rig.update(dt, fm, hull.radius * 2, up, figure ? figure.data.body.pilot : null, e, e.body && e.altitude < e.body.def.radius * 3 ? e.body : null);
+      if (menu3d) menuCamera(up, director.state.sunDir, dt); else if (flying && film.on && film.camera(dt)) { /* placed by the film director */ } else if (!foot) rig.update(dt, fm, hull.radius * 2, up, figure ? figure.data.body.pilot : null, e, e.body && e.altitude < e.body.def.radius * 3 ? e.body : null);
       const inCab = flying && !foot && rig.mode === 'cockpit' && !!figure; if (flying && !foot && rig.mode !== 'sensor' && rig.mode !== 'ground' && fx.shake.lengthSq() > 1e-12) rig.quat.multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), fx.shake.x)).multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), fx.shake.y));
       cam.copy(rig.pos); rel.copy(fm.pos).sub(cam); const fR = hull.radius;
       if (title) { rel.set(fR * 1.15, -fR * 0.35, -fR * 5.2).applyQuaternion(rig.quat); director.setFocus(rel, fR * 1.1); }
@@ -371,7 +412,7 @@ async function main() {
       else if (screen === 'pilot' && figure) director.setFocus(mt.clone().sub(cam), figure.heightM * 1.5, 0.01); else director.setFocus(rel, screen === 'craft' && figure ? fR * 1.25 + figure.heightM * 1.3 : fR * 1.15, Math.max((e.clearance ?? 1e9) - fR * 0.3, 0.01));
       const vRel = fm.vs.length(), flow = fm.drive === 'origin' ? clamp((Math.log10(Math.max(vRel, 1)) - 1.6) / 6, 0, 1) : null; if (vRel > 1) vdir.copy(fm.vs).multiplyScalar(1 / vRel);
       director.speed.update(dt, flying && vRel > 2500 && (e.density ?? 0) < 1e-3 && rig.mode !== 'ground' && rig.mode !== 'sensor' ? clamp((Math.log10(vRel) - 3.2) / 7, 0.15, 1) : 0, vdir);
-      const S = director.update(dt, cam, rig.quat, title ? 38 : rig.fov);
+      const S = director.update(dt, cam, rig.quat, title ? 38 : rig.fov); if (run) { const rb = world.system && world.system.get(run.site.body); run.root.visible = flying && !!rb; if (rb) run.update(rb, cam, now / 1000); }
       hull.object.position.copy(rel); turn += dt * 0.22;
       if (title) hull.object.quaternion.copy(rig.quat).multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), 0.30)).multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), turn * 0.6 + 0.8));
       else if (menu3d) { hull.object.quaternion.setFromUnitVectors(tv.set(0, 1, 0), up); if (fm.spec.flightClass === 'rocket') hull.object.quaternion.multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), Math.PI / 2)); else hull.object.quaternion.multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), turn + 0.6)); } else hull.object.quaternion.copy(fm.quat);
@@ -390,6 +431,7 @@ async function main() {
           o.quaternion.setFromRotationMatrix(mm.lookAt(mv, zero, up)).multiply(tq.setFromAxisAngle(gp.set(0, 1, 0), Math.PI + (screen === 'pilot' ? 0.36 + Math.sin(menuT * 0.32) * 0.55 : 0.5)));
         }
       }
+      siteT -= dt; if (siteT < 0 && e.body && RAD_OF[e.body.def.id] && e.altitude < 2.2e5) { siteT = 1.5; const n = nearSites(e.body.def.id, e.bodyDir, 260)[0]; if (n) director.loadPlace(n.s, siteData(n.s.id)); }
       gcT -= dt; if (gcT < 0 && e.body) { gcT = 0.4; const q = director.groundColor(e.body.def, tv.copy(e.bodyDir)); if (q) for (let i = 0; i < 3; i++) gcol[i] = q[i]; }
       const TT = fm.telemetry, SL = director.state, thr = fm.cls === 'rocket' ? (ctlState.throttle ?? 0) * (fm.fuel > 0 ? 1 : 0) : clamp(vRel / Math.max(fm.f.top || 100, 1), 0.1, 1), prop = fm.spec.shape === 'twin-prop' || fm.spec.shape === 'box-wing';
       fx.update(dt, { e, S: SL, cam, pos: fm.pos, quat: fm.quat, vs: fm.vs, R: hull.radius, T: TT, ground: gcol, sunCol: SL.sunLight || [1, 1, 1], amb: SL.ambLight || [0.1, 0.1, 0.1], thrust: thr, cls: fm.cls, prop, origin: fm.drive === 'origin', pxPerRad: pipeline.pxPerRad, inside: inCab, gLimit: figure ? figure.data.body.pilot.gTolerance : 9, flying: flying && !foot });

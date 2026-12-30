@@ -25,6 +25,13 @@ assets = {'maps': maps, 'stars': base64.b64encode(open(D + '/stars.bin', 'rb').r
           'galaxies': json.load(open(D + '/galaxies.json')), 'craft': json.load(open(D + '/workbook/craft.json'))['craft'],
           'sightings': json.load(open(D + '/workbook/sightings.json')), 'aliens': aliens}
 if GAME: assets['notes'] = json.load(open(D + '/workbook/notes.json'))['notes']
+if GAME and os.path.exists(D + '/sites/heights.json'):      # measured ground for the named places, loaded one at a time
+    if WEB: os.makedirs(root + '/dist/web/sites', exist_ok=True)
+    def cut(n):
+        raw = open(f'{D}/sites/{n}.webp', 'rb').read()
+        if WEB: open(f'{root}/dist/web/sites/{n}.webp', 'wb').write(raw); return f'sites/{n}.webp'
+        return 'data:image/webp;base64,' + base64.b64encode(raw).decode()
+    assets['sites'] = {k: {'meta': {'f': v['f'], 'w': v['w']}, 'f': cut(k + '-f'), 'w': cut(k + '-w'), 'top': v.get('max')} for k, v in json.load(open(D + '/sites/heights.json')).items() if 'f' in v and 'w' in v}
 open(root + f'/{APP}/assets.gen.js', 'w').write('export const ASSETS = ' + json.dumps(assets, separators=(',', ':')) + ';\n')
 w = subprocess.run(['npx', 'esbuild', 'src/planet/worker.js', '--bundle', '--format=iife', '--minify', '--target=es2022', '--log-level=warning'], cwd=root, check=True, capture_output=True, text=True).stdout
 open(root + f'/{APP}/worker.gen.js', 'w').write('export const TERRAIN_WORKER = ' + json.dumps(w) + ';\n')
@@ -35,6 +42,8 @@ if WEB:
     open(root + '/dist/web/index.html', 'w').write(open(root + f'/{APP}/index.template.html').read().replace('<script type="module">/*BUNDLE*/</script>', f'<script type="module" src="game.js?v={tag}"></script>')); print('dist/web', round(len(b) / 1e6, 2), 'MB script', round(sum(os.path.getsize(root + '/dist/web/maps/' + f) for f in os.listdir(root + '/dist/web/maps')) / 1e6, 2), 'MB pictures'); sys.exit()
 js = open(root + f'/{APP}/bundle.js').read().replace('</script', '<\\/script')
 html = open(root + f'/{APP}/index.template.html').read().replace('/*BUNDLE*/', js)
+ic = root + '/game/icon.png'
+if os.path.exists(ic): html = html.replace('href="art/icon.png"', 'href="data:image/png;base64,' + base64.b64encode(open(ic, 'rb').read()).decode() + '"')      # the one-file game carries its own icon
 os.makedirs(root + '/dist', exist_ok=True)
 out = 'unidentified-test-flight.html' if GAME else 'engine-test-bench.html'
 open(root + '/dist/' + out, 'w').write(html)

@@ -14,5 +14,8 @@ export class BuildCrew {
   forget(id) { this.known.delete(id); }
   run(def, q, done) { this.know(def); const w = this.workers.reduce((a, b) => (b.load < a.load ? b : a)), id = ++this.next; w.load++; this.busy++; this.jobs.set(id, done); w.postMessage({ id, body: def.id, q }); }
   noise(n, done) { const w = this.workers[this.workers.length - 1], id = ++this.next; w.load++; this.busy++; this.jobs.set(id, done); w.postMessage({ id, noise: n }); }
+  /** tell every thread about a measured place (bytes: null forgets it) */
+  place(body, R, place, meta, bytes) { for (const w of this.workers) w.postMessage({ body, R, place, meta, bytes }); }
+  shade(body, id, sun, done) { const w = this.workers[this.workers.length - 1], k = ++this.next; w.load++; this.busy++; this.jobs.set(k, done); w.postMessage({ id: k, body, shade: id, sun }); }
   dispose() { for (const w of this.workers) w.terminate(); this.workers = []; }
 }

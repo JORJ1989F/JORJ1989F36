@@ -14,6 +14,7 @@ import { ATMO_GLSL, ATMO_UNIFORMS, AtmosphereShell, setAtmoUniforms, updateAtmoU
 
 /** Tiling noise used for ground, wave, cloud and galaxy detail: R = height, G/B = slope, A = ridged second field. */
 let _noiseTex = null, _blankArr = null, _blankVol = null;
+let _blank = null; const blankTex = () => _blank || (_blank = Object.assign(new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat), { needsUpdate: true }));
 const blankVolume = () => _blankVol || (_blankVol = Object.assign(new Data3DTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, 1), { needsUpdate: true }));
 const blankArray = () => _blankArr || (_blankArr = Object.assign(new DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1), { needsUpdate: true }));
 export function detailNoiseTexture() {
@@ -39,11 +40,11 @@ export function setGroundSharpness(n) { _aniso = n; if (_noiseTex) { _noiseTex.a
 const COMMON_VERT = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_vertex>
-attribute vec3 aDir; attribute vec2 aDetail; attribute float aHeight; attribute vec3 aFine;
+attribute vec3 aN2; attribute float aMo; uniform float uSplit; attribute vec3 aDir; attribute vec2 aDetail; attribute float aHeight; attribute vec3 aFine;
 varying vec3 vWorld; varying vec3 vN; varying vec3 vDir; varying vec2 vDetail; varying float vHeight; varying vec3 vFine;
 void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vDir = aDir; vDetail = aDetail; vHeight = aHeight; vFine = aFine;
+  vec4 wp = modelMatrix * vec4(position, 1.0); float ed = length(aN2), mt = ed > 0.0 ? smoothstep(1.0 + 1.22 / uSplit, 2.0 - 0.43 / uSplit, length(wp.xyz) / (ed * uSplit)) : 0.0; if (mt > 0.0) wp.xyz += mat3(modelMatrix) * aDir * (aMo * mt);
+  vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * (ed > 0.0 ? mix(normal, aN2 / ed, mt) : normal)); vDir = aDir; vDetail = aDetail; vHeight = aHeight + (ed > 0.0 ? aMo * mt : 0.0); vFine = aFine;
   gl_Position = projectionMatrix * viewMatrix * wp;
   #include <logdepthbuf_vertex>
 }`;
@@ -54,6 +55,12 @@ varying vec3 vWorld; varying vec3 vN; varying vec3 vDir; varying vec2 vDetail; v
 uniform sampler2D uColorMap; uniform sampler2D uNightMap; uniform sampler2D uCloudMap; uniform sampler2D uNoise;
 uniform float uHasNight; uniform float uHasClouds; uniform float uCloudShift; uniform vec3 uAmbient; uniform vec3 uFogColor; uniform float uFogDensity;
 uniform vec3 uSkyZenith; uniform vec3 uSkyHorizon; uniform float uTime; uniform float uSeaLevel; uniform vec3 uWaterColor; uniform float uUnderwater;
+uniform mat3 uPl; uniform vec4 uPlR; uniform sampler2D uShF, uShW;
+// how open the sky is, whether the sun gets past the mountains, how far inside the place this is; the last value also needs its position
+vec3 placeLight(vec3 d, out vec2 q) {
+  q = vec2(1e9); if (uPlR.w < 0.5) return vec3(1.0, 1.0, 0.0); vec3 p = uPl * d; if (p.z < 0.5) return vec3(1.0, 1.0, 0.0); q = p.xy / p.z * uPlR.z; float m = max(abs(q.x), abs(q.y)), w = 1.0 - smoothstep(0.90, 0.985, m / uPlR.y); if (w <= 0.0) return vec3(1.0, 1.0, 0.0);
+  vec2 s = texture2D(uShW, q / uPlR.y * 0.5 + 0.5).rg; float f = 1.0 - smoothstep(0.88, 0.98, m / uPlR.x); if (f > 0.0) s = mix(s, texture2D(uShF, q / uPlR.x * 0.5 + 0.5).rg, f); return vec3(mix(vec2(1.0), s, w), 1.0 - smoothstep(0.62, 0.97, m / uPlR.y));
+}
 uniform mat3 uVolBody; uniform vec3 uVolMod;
 ${CLOUD_GLSL}
 float volShadow(vec3 w, vec3 dirN, float h, float up, vec3 sun) {
@@ -90,10 +97,18 @@ vec3 applyAir(vec3 col, vec3 rd, float dist) {
 }`;
 
 const TERRAIN_FRAG = /* glsl */`${COMMON_FRAG}
-uniform vec4 uLake; uniform float uDry; uniform vec3 uRingN; uniform vec4 uRing; uniform sampler2D uRingMap;
-vec2 gDx, gDy;
+uniform vec4 uLake; uniform float uDry; uniform vec3 uPSoil, uPRock, uPVeg; uniform vec4 uPv, uPx, uStrata[8]; uniform vec3 uRingN; uniform vec4 uRing; uniform sampler2D uRingMap;
+vec2 gDx, gDy; uniform float uTree, uClear; uniform vec4 uLow; uniform vec3 uTone;
+vec2 hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+// treetops seen from the air: a packed field of rounded crowns. xy: tilt of the crown, z: height, w: tone of this tree
+vec4 canopy(vec2 p) {
+  vec2 i = floor(p), f = p - i; vec4 r = vec4(0.0, 0.0, 0.0, 0.5);
+  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)), o = hash2(mod(i + g, 32.0) + 3.7), h = hash2(mod(i + g, 32.0) + 71.3), d = (f - g - o * 0.85 - 0.07) / (0.42 + 0.34 * h.x); float q = dot(d, d), z = sqrt(max(1.0 - q, 0.0)) * (0.55 + 0.45 * h.y); if (z > r.z) r = vec4(d, z, h.x); }
+  return r;
+}
 ${GROUND_GLSL}
-vec4 tap(float scale, float ang, float w) { if (w < 0.01) return vec4(0.0); float c = cos(ang), s = sin(ang); mat2 m = mat2(c, s, -s, c); vec4 n = textureGrad(uNoise, m * vDetail / scale, m * gDx / scale, m * gDy / scale); n.rgb -= 0.5; n.gb = mat2(c, -s, s, c) * n.gb; return n * w; }
+// the turns and sizes are chosen so every pattern repeats exactly in the 16,384 m frame the squares share: no seams
+vec4 tap(float scale, vec2 cs, float w) { if (w < 0.01) return vec4(0.0); float c = cs.x, s = cs.y; mat2 m = mat2(c, s, -s, c); vec4 n = textureGrad(uNoise, m * vDetail / scale, m * gDx / scale, m * gDy / scale); n.rgb -= 0.5; n.gb = mat2(c, -s, s, c) * n.gb; return n * w; }
 void main() {
   #include <logdepthbuf_fragment>
   float dist = length(vWorld); vec3 rd = vWorld / dist;
@@ -104,9 +119,20 @@ void main() {
   // detail at six scales, from pebbles to mountainsides; each fades out before it would shimmer
   float w0 = 1.0 - smoothstep(6.0, 30.0, dist), w1 = 1.0 - smoothstep(30.0, 190.0, dist), w2 = 1.0 - smoothstep(240.0, 1700.0, dist), w3 = 1.0 - smoothstep(2.2e3, 1.5e4, dist), w4 = 1.0 - smoothstep(2e4, 1.4e5, dist), w5 = 1.0 - smoothstep(1.5e5, 9e5, dist);
   gDx = dFdx(vFine.xy); gDy = dFdy(vFine.xy); w0 *= g; w1 *= g; w2 *= g; w3 *= g; w4 *= g; w5 *= g;
-  vec4 d0 = tap(1.7, 0.4, w0), d1 = tap(9.0, 1.9, w1), d2 = tap(71.0, 0.9, w2), d3 = tap(613.0, 2.6, w3), d4 = tap(5300.0, 1.2, w4), d5 = tap(16384.0, 0.0, w5);
+  vec4 d0 = tap(3276.8 / 1928.0, vec2(0.8, 0.6), w0), d1 = tap(3276.8 / 364.0, vec2(-0.6, 0.8), w1), d2 = tap(3276.8 / 46.0, vec2(0.6, 0.8), w2), d3 = tap(655.36, vec2(-0.8, 0.6), w3), d4 = tap(5461.3333, vec2(0.0, 1.0), w4), d5 = tap(16384.0, vec2(1.0, 0.0), w5);
   vec3 N = normalize(vN), east = normalize(cross(vec3(0.0, 1.0, 0.0), up) + vec3(1e-4, 0.0, 0.0)), north = cross(up, east);
   float geoSlope = 1.0 - clamp(dot(N, up), 0.0, 1.0), steep = mix(1.0, smoothstep(0.004, 0.09, geoSlope), g * uDry);      // plains stay smooth, slopes break up
+  vec2 pq; vec3 pl = placeLight(dirN, pq); float pk = clamp(pl.z + (d4.r + d5.r) * 0.25 * step(0.001, pl.z) * step(pl.z, 0.999), 0.0, 1.0);
+  float wood = 0.0; if (pk > 0.0 && uPx.z > 0.5) {      // the real colours of this place: soil, rock (in layers), plants up to the tree line
+    float rk = smoothstep(0.035, 0.17, geoSlope + d3.r * 0.045 + d2.r * 0.035 + d1.r * 0.02); vec3 rc = uPRock; float hh = vHeight + d4.r * 34.0 + d3.r * 15.0;
+    if (uPx.w > 0.5) for (int i = 0; i < 8; i++) { if (float(i) >= uPx.w) break; rc = mix(rc, uStrata[i].yzw, smoothstep(-8.0, 8.0, hh - uStrata[i].x)); }
+    vec3 sc = mix(uPSoil, rc, uPx.w > 0.5 ? 0.45 : 0.0); if (uPv.w > 0.5) { float r = length(pq) / 1000.0 + d4.r * 0.9 + d5.r * 0.6; float b = smoothstep(-0.15, 0.75, sin(r * 1.02 + 0.4) + 0.35 * sin(r * 2.7)) * smoothstep(23.0, 17.0, r); sc = mix(sc, uPRock * 0.85, b); }
+    vec3 cc = mix(sc, rc, rk) * (1.0 + 0.55 * d3.r + 0.4 * d4.r + 0.3 * d2.r); float lowland = smoothstep(uLow.w + 3.0, uLow.w - 3.0, vHeight + d3.r * 5.0); cc = mix(cc, uLow.rgb * (0.75 + 0.7 * hash2(floor(pq / vec2(140.0, 260.0))).x) * (1.0 + 0.5 * d2.r), lowland);
+    float vg = uPv.x * smoothstep(uPv.y + 130.0, uPv.y - 170.0, vHeight + d3.r * 260.0 + d4.r * 160.0) * (1.0 - smoothstep(0.20, 0.42, geoSlope + d2.r * 0.10)); float vp = smoothstep(1.02 - vg * 1.35, 1.24 - vg * 1.15, 0.5 + d3.r * 0.8 + d4.r * 0.7 + d2.r * 0.5);
+    cc = mix(cc, uPVeg * (1.0 + 0.9 * d2.r + 0.8 * d3.r + 0.5 * d4.r), vp); cc = mix(vec3(dot(cc, vec3(0.3, 0.59, 0.11))), cc, 0.86); albedo = mix(albedo, max(cc, 0.004) * 0.84, pk * 0.94); wood = vp * uTree * pk * smoothstep(uPv.y + 60.0, uPv.y - 60.0, vHeight + d3.r * 220.0);
+  }
+  albedo *= mix(vec3(1.0), uTone, pl.z);
+  if (uPx.x > 0.0) albedo = mix(albedo, vec3(0.70, 0.75, 0.80), smoothstep(uPx.x * 1.02, uPx.x * 0.93, length(pq) + (d4.r + d3.r) * uPx.x * 0.12));
   float green = clamp((albedo.g - max(albedo.r, albedo.b) * 0.96) * 14.0, 0.0, 1.0) * uDry, bright = dot(albedo, vec3(0.333)), sandy = clamp((albedo.r - albedo.b) * 6.0, 0.0, 1.0) * (1.0 - green) * smoothstep(0.12, 0.35, bright);
   // stone shows through on slopes and in broken patches
   float patches = smoothstep(0.55, 0.95, d3.a * 0.8 + d2.a * 0.3 + d4.a * 0.3) * 0.32, rock = clamp(smoothstep(0.10, 0.34, geoSlope + d3.r * 0.10 + d2.r * 0.06) + patches * (1.0 - sandy * 0.7), 0.0, 1.0) * g * w4;
@@ -121,7 +147,7 @@ void main() {
   if (uPhoto * g > 0.5 && dist < 2.6e4) {
     float nearF = 1.0 - smoothstep(120.0, 900.0, dist), farF = 1.0 - smoothstep(5e3, 2.6e4, dist); photo = max(farF, nearF);
     float edge = d1.r * 0.05 + d2.r * 0.08 + d3.r * 0.05, cliff = smoothstep(0.17, 0.33, geoSlope + edge), left = 1.0;
-    float icy = max(smoothstep(0.50, 0.72, bright) * (1.0 - clamp((albedo.r - albedo.b) * 5.0, 0.0, 1.0)) * (1.0 - uSnow) * uHasAtmo, uSnow * smoothstep(-500.0, 700.0, vHeight + d3.r * 1500.0 + d2.r * 420.0 + d4.r * 900.0 - (5500.0 - 5500.0 * smoothstep(0.42, 0.95, abs(dirN.y)))) * (1.0 - smoothstep(0.16, 0.36, geoSlope + d2.a * 0.10 + d3.a * 0.08)));
+    float icy = max(smoothstep(0.50, 0.72, bright) * (1.0 - clamp((albedo.r - albedo.b) * 5.0, 0.0, 1.0)) * (1.0 - uSnow) * uHasAtmo, uSnow * smoothstep(-500.0, 700.0, vHeight + (d3.r * 1500.0 + d2.r * 420.0 + d4.r * 900.0) * (1.0 - 0.78 * pk) - mix(5500.0 - 5500.0 * smoothstep(0.42, 0.95, abs(dirN.y)), uPv.z, uPx.z > 0.5 ? pk : 0.0)) * (1.0 - smoothstep(0.16, 0.36, geoSlope + d2.a * 0.10 + d3.a * 0.08)));
     lay(6.0, icy, 10.0, 0.8, nearF, farF); left *= 1.0 - icy;
     float wC = cliff * left; left -= wC;
     if (wC > 0.012) {                                                      // cliffs are projected from the side, so the strata stay level
@@ -143,15 +169,21 @@ void main() {
   vec3 veg = mix(albedo * vec3(0.72, 0.86, 0.5), albedo * vec3(1.15, 1.1, 0.8), smoothstep(-0.25, 0.3, d1.r + d2.r + d3.r));
   albedo = mix(albedo, veg, green * w3 * 0.75); albedo = mix(albedo, stone, rock * 0.85) * max(micro, 0.15);
   albedo *= mix(vec3(1.0), gCol, photo); albedo *= 1.0 - g * 0.5 * (1.0 - photo * 0.85) * (1.0 - lake * 0.8) * smoothstep(0.02, -0.35, d0.r + d1.r * mix(0.45, 0.8, steep) + d2.r * 0.5 * steep);                 // hollows hold shade
-  float snowLine = 5500.0 - 5500.0 * smoothstep(0.42, 0.95, abs(dirN.y));                  // lower toward the poles
-  float snow = uSnow * smoothstep(snowLine - 500.0, snowLine + 700.0, vHeight + d3.r * 1500.0 + d2.r * 420.0 + d4.r * 900.0) * (1.0 - smoothstep(0.16, 0.36, geoSlope + d2.a * 0.10 + d3.a * 0.08));
+  float snowLine = mix(5500.0 - 5500.0 * smoothstep(0.42, 0.95, abs(dirN.y)), uPv.z, uPx.z > 0.5 ? pk : 0.0);                  // lower toward the poles
+  float snow = uSnow * smoothstep(snowLine - 500.0 * (1.0 - 0.7 * pk), snowLine + 700.0 * (1.0 - 0.6 * pk), vHeight + (d3.r * 1500.0 + d2.r * 420.0 + d4.r * 900.0) * (1.0 - 0.78 * pk)) * (1.0 - smoothstep(0.16, 0.36, geoSlope + d2.a * 0.10 + d3.a * 0.08));
   albedo = mix(albedo, vec3(0.86, 0.89, 0.94) * (0.94 + d1.r * 0.2 + d2.r * 0.2), snow * w5);
+  if (uPx.z < 0.5 && uDry > 0.5) wood = green * smoothstep(0.075, 0.03, bright) * 0.9;      // elsewhere on Earth, dark green in the photo is forest
+  if (uClear > 0.0) wood *= smoothstep(uClear * 0.75, uClear * 1.1, length(pq) + d2.r * uClear * 0.3);
+  wood *= smoothstep(300.0, 620.0, dist) * (1.0 - snow * 0.75); if (wood > 0.02 && dist < 9e3) {
+    float cl = smoothstep(0.30, 0.55, wood + d2.r * 0.5 + d3.r * 0.4), fp = max(length(gDx), length(gDy)) / 8.0, sharp = 1.0 - smoothstep(0.35, 1.1, fp); vec4 cp = canopy(vFine.xy / 8.0); vec3 qa = dFdx(vWorld), qb = dFdy(vWorld), T = qa * gDy.y - qb * gDx.y, B = qb * gDx.x - qa * gDy.x; float det = gDx.x * gDy.y - gDx.y * gDy.x; T = normalize(T * sign(det) + 1e-9); B = normalize(B * sign(det) + 1e-9);
+    albedo = mix(albedo, albedo * mix(0.72, (0.22 + 0.95 * smoothstep(0.1, 0.85, cp.z)) * (0.72 + 0.6 * cp.w), sharp), cl); N = normalize(N + (T * cp.x + B * cp.y) * 0.95 * sharp * cl * step(0.01, cp.z)); photo *= 1.0 - cl;
+  } else if (wood > 0.02) albedo *= mix(1.0, 0.72, smoothstep(0.30, 0.55, wood + d2.r * 0.5 + d3.r * 0.4));
   if (photo > 0.0) {                                                    // tilt the surface by the photographed relief, in the texture's own directions
     vec3 qa = dFdx(vWorld), qb = dFdy(vWorld), T = qa * gDy.y - qb * gDx.y, B = qb * gDx.x - qa * gDy.x; float det = gDx.x * gDy.y - gDx.y * gDy.x; T = normalize(T * sign(det) + 1e-9); B = normalize(B * sign(det) + 1e-9);
     N = normalize(N + (T * gN.x + B * gN.y) * 1.05 * photo); albedo *= mix(1.0, 0.55 + 0.9 * clamp(gH, 0.0, 1.0), photo * 0.55);
   }
   // seabed darkens and blues with depth when seen through water
-  float depth = max(uSeaLevel - vHeight, 0.0);
+  float depth = max(uSeaLevel - vHeight, 0.0) * (1.0 - pk * uPx.y);
   if (uSeaLevel > -1e8) albedo = mix(albedo, uWaterColor * 2.0, clamp(depth / 60.0, 0.0, 0.92) * step(0.01, depth));
   vec3 sunT = atmoSunlight(vWorld);
   float sunUp = dot(up, uSunDir), ndl = max(dot(N, uSunDir), 0.0) * smoothstep(-0.06, 0.06, sunUp);
@@ -159,9 +191,9 @@ void main() {
   float cloud = 0.0;
   if (uHasClouds > 0.5) { vec3 cs = normalize(dirN + vec3(0.0)); cloud = texture2D(uCloudMap, uv + vec2(uCloudShift, 0.0)).r; ndl *= 1.0 - 0.62 * smoothstep(0.25, 0.8, cloud); }
   if (uRing.w > 0.5) { vec3 pr = vWorld - uPlanetPos; float dn = dot(uSunDir, uRingN), tr = -dot(pr, uRingN) / (abs(dn) < 1e-4 ? 1e-4 : dn); if (tr > 0.0) { float rr = length(pr + uSunDir * tr); if (rr > uRing.x && rr < uRing.y) ndl *= 1.0 - 0.85 * texture2D(uRingMap, vec2((rr - uRing.x) / (uRing.y - uRing.x), 0.5)).a; } }
-  ndl *= castShadow(vWorld) * volShadow(vWorld, dirN, vHeight, sunUp, uSunDir);
+  ndl *= castShadow(vWorld) * volShadow(vWorld, dirN, vHeight, sunUp, uSunDir) * pl.y;
   float ao = 1.0 - 0.45 * g * smoothstep(0.05, -0.3, d1.r + d2.r * 0.7);
-  vec3 col = albedo * (ndl * uSunColor * SUN_SURF * sunT + uAmbient * ao);
+  vec3 col = albedo * (ndl * uSunColor * SUN_SURF * sunT + uAmbient * ao * pl.x * (1.0 + 0.12 * (1.0 - pl.y)));
   if (uHasNight > 0.5) { vec3 nl = texture2D(uNightMap, uv).rgb; float lit = smoothstep(0.10, 0.5, nl.r); col += (vec3(1.0, 0.72, 0.38) * lit * 1.9 + nl * nl * 0.7) * smoothstep(0.06, -0.12, sunUp) * (1.0 - 0.75 * cloud); }
   if (uEmissive > 0.5) { float hot = smoothstep(0.55, 0.9, albedo.r) * smoothstep(0.5, 0.15, albedo.b); col += vec3(1.6, 0.42, 0.06) * hot * (1.0 + 2.0 * d2.a); }
   col = applyAir(col, rd, dist);
@@ -177,7 +209,7 @@ void main() {
   // three wave trains drifting in different directions
   vec2 p = vDetail; float t = uTime;
   float f0 = 1.0 - smoothstep(12.0, 90.0, dist), f1 = 1.0 - smoothstep(60.0, 900.0, dist), f2 = 1.0 - smoothstep(500.0, 9000.0, dist), f3 = 1.0 - smoothstep(6e3, 9e4, dist);
-  vec4 s0 = texture2D(uNoise, p / 5.0 + vec2(t * 0.09, t * 0.05)), s1 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 13.0 + vec2(-t * 0.05, t * 0.035)), s2 = texture2D(uNoise, p / 38.0 + vec2(t * 0.026, t * 0.011)), s3 = texture2D(uNoise, mat2(0.6, -0.8, 0.8, 0.6) * p / 121.0 + vec2(-t * 0.010, t * 0.013)), s4 = texture2D(uNoise, p / 700.0 + vec2(t * 0.003, -t * 0.002)), s5 = texture2D(uNoise, p / 5200.0 + 0.2);
+  vec4 s0 = texture2D(uNoise, p / 4.99970 + vec2(t * 0.09, t * 0.05)), s1 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 13.0031746 + vec2(-t * 0.05, t * 0.035)), s2 = texture2D(uNoise, p / 38.0139211 + vec2(t * 0.026, t * 0.011)), s3 = texture2D(uNoise, mat2(0.6, -0.8, 0.8, 0.6) * p / 121.362963 + vec2(-t * 0.010, t * 0.013)), s4 = texture2D(uNoise, p / 712.347826 + vec2(t * 0.003, -t * 0.002)), s5 = texture2D(uNoise, p / 5461.33333 + 0.2);
   float breeze = 0.55 + 0.9 * smoothstep(0.35, 0.65, s5.r);                                                             // calm patches and rougher ones
   vec2 w = ((s0.gb - 0.5) * 0.55 * f0 + (s1.gb - 0.5) * 0.75 * f1 + (s2.gb - 0.5) * 0.95 * f2 + (s3.gb - 0.5) * 0.85 * f2 + (s4.gb - 0.5) * 0.45 * f3) * breeze;
   vec3 N = normalize(up + (east * w.x + north * w.y) * 0.8);
@@ -197,13 +229,13 @@ void main() {
   float rough = mix(0.005, 0.045, smoothstep(6e2, 2e5, dist));               // far water averages into a wider glitter path
   float rs = max(dot(R, uSunDir), 0.0), glint = pow(rs, 1.0 / rough) * (0.25 / rough) * 0.006;
   vec3 base = texture2D(uColorMap, planetUv(normalize(vDir))).rgb;
-  float shade = castShadow(vWorld) * volShadow(vWorld, normalize(vDir), 0.0, sunUp, uSunDir);
+  float shade = castShadow(vWorld) * volShadow(vWorld, normalize(vDir), 0.0, sunUp, uSunDir); { vec2 pq; vec3 pl = placeLight(normalize(vDir), pq); shade *= pl.y; sky *= mix(0.45, 1.0, pl.x); }
   vec3 body = mix(uWaterColor, base, 0.35) * (max(dot(up, uSunDir), 0.0) * shade * uSunColor * SUN_SURF * sunT + uAmbient * 1.3);
   vec3 col = body * (1.0 - fres) + sky * fres + uSunColor * sunT * glint * day * shade * 2.2;
   if (uHasClouds > 0.5) col *= 1.0 - 0.4 * smoothstep(0.25, 0.8, texture2D(uCloudMap, planetUv(normalize(vDir)) + vec2(uCloudShift, 0.0)).r);
   col = mix(col, vec3(0.82, 0.86, 0.88) * (max(dot(up, uSunDir), 0.0) * shade * uSunColor * SUN_SURF * sunT + uAmbient), foam * 0.75);
   col = applyAir(col, rd, dist);
-  gl_FragColor = vec4(col, mix(0.82, 1.0, smoothstep(40.0, 1500.0, dist)));
+  gl_FragColor = vec4(col, mix(0.82, 1.0, smoothstep(40.0, 300.0, dist)));
 }`;
 
 const CLOUD_FRAG = /* glsl */`${COMMON_FRAG}
@@ -215,7 +247,7 @@ float cloudAt(vec2 uv, float near) {
   float sheet = smoothstep(0.10, 0.98, c * 1.06 + (n - 0.47) * (0.45 + 0.75 * c));                                     // weather systems with soft, torn edges
   float puffs = smoothstep(0.50, 0.70, n2 * 0.6 + n3 * 0.4 + (n0 - 0.5) * 0.35 + c * 0.18) * smoothstep(0.02, 0.16, c + (n1 - 0.45) * 0.3) * near;      // fields of small fair-weather clouds
   float low = max(sheet, puffs * 0.75);
-  if (uVol.x > 0.01) { vec2 k = q * vec2(1.0, 3.2) + (texture2D(uNoise, q * 23.0).gb - 0.5) * 0.004; float a = texture2D(uNoise, k * vec2(140.0, 420.0)).r, b = texture2D(uNoise, k * vec2(420.0, 1500.0) + 0.4).r, big = texture2D(uNoise, q * 47.0 + 0.6).r; float ice = smoothstep(0.46, 0.86, big * 0.62 + a * 0.36 + b * 0.16 + (c - 0.3) * 0.25) * (0.35 + 0.65 * smoothstep(0.35, 0.65, a * 0.6 + b * 0.4)); low = mix(low, ice * 0.30, uVol.x); }
+  if (uVol.x > 0.01) { vec2 k = q * vec2(1.0, 3.2) + (texture2D(uNoise, q * 11.0).gb - 0.5) * 0.0022; float a = texture2D(uNoise, k * vec2(90.0, 260.0)).r * 0.6 + texture2D(uNoise, k * vec2(230.0, 700.0) + 0.2).r * 0.4, b = texture2D(uNoise, k * vec2(520.0, 1300.0) + 0.4).a, big = texture2D(uNoise, q * 47.0 + 0.6).r; float ice = smoothstep(0.46, 0.86, big * 0.62 + a * 0.36 + b * 0.16 + (c - 0.3) * 0.25) * (0.35 + 0.65 * smoothstep(0.35, 0.65, a * 0.6 + b * 0.4)); low = mix(low, ice * 0.30, uVol.x); }
   return low;
 }
 void main() {
@@ -250,6 +282,10 @@ void main() {
   gl_FragColor = vec4(col, c.a);
 }`;
 
+// Ground farther off than a few of its own grid squares can set its depth at the corners instead of at every pixel. The graphics card then
+// skips hills hidden behind other hills before colouring them, which saves a great deal of work.
+const early = (v) => v.replace('#include <logdepthbuf_pars_vertex>', '#include <logdepthbuf_pars_vertex>\nuniform float logDepthBufFC;').replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n  gl_Position.z = (log2(max(1e-6, 1.0 + gl_Position.w)) * logDepthBufFC - 1.0) * gl_Position.w;'), late = (f) => f.replace('#include <logdepthbuf_fragment>', '');
+
 class Patch {
   constructor(planet, face, level, x, y) {
     this.planet = planet; this.face = face; this.level = level; this.x = x; this.y = y;
@@ -260,16 +296,16 @@ class Patch {
     this.centre = this.centreDir.clone().multiplyScalar(planet.radius);
   }
   request() {
-    const P = this.planet; return { face: this.face, u0: this.u0, v0: this.v0, size: this.size, N: P.res, R: P.radius, edge: this.edge, sea: P.surface.hasOcean ? P.surface.seaLevel : null, centreDir: this.centreDir.toArray() };
+    const P = this.planet; return { face: this.face, u0: this.u0, v0: this.v0, size: this.size, N: P.res, R: P.radius, edge: this.edge, sea: P.surface.hasOcean ? P.surface.seaLevel : null, odd: !!(P.surface.hasOcean && P.surface.places && P.surface.places.length && P.surface.oddWater(this.centreDir.toArray(), (this.edge * 0.75) / P.radius)), centreDir: this.centreDir.toArray() };
   }
-  build() { this.finish(buildPatchArrays(this.request(), this.planet.surface.height)); }
+  build() { const q = this.request(); this.finish(buildPatchArrays(q, this.planet.surface.height, q.odd ? this.planet.surface.waterAt : null)); }
   finish(a) {
     const P = this.planet; this.hmin = a.hmin; this.hmax = a.hmax; this.centre.fromArray(a.c);
-    const at = (arr, n) => new BufferAttribute(arr, n), dr = at(a.dr, 3), det = at(a.det, 2), fine = at(a.fine, 3), mk = (pp, nn, hh, extra) => {
-      const g = new BufferGeometry(); g.setAttribute('position', at(pp, 3)); g.setAttribute('normal', nn); g.setAttribute('aDir', dr); g.setAttribute('aDetail', det); g.setAttribute('aFine', fine); g.setAttribute('aHeight', at(hh, 1)); g.setIndex(P.index);
+    const at = (arr, n) => new BufferAttribute(arr, n), dr = at(a.dr, 3), det = at(a.det, 2), fine = at(a.fine, 3), mk = (pp, nn, hh, extra, nn2) => {
+      const g = new BufferGeometry(); g.setAttribute('position', at(pp, 3)); g.setAttribute('normal', nn); if (nn2) { g.setAttribute('aN2', nn2); g.setAttribute('aMo', at(a.mo, 1)); } g.setAttribute('aDir', dr); g.setAttribute('aDetail', det); g.setAttribute('aFine', fine); g.setAttribute('aHeight', at(hh, 1)); g.setIndex(P.index);
       g.boundingSphere = new Sphere(new Vector3(), this.edge * 0.75 + (a.hmax - a.hmin) + a.drop + extra); return g; };
-    this.mesh = new Mesh(mk(a.p, at(a.n, 3), a.hh, 0), P.terrainMat); this.mesh.position.copy(this.centre); this.mesh.visible = false; P.group.add(this.mesh);
-    if (a.wp) { const sea = P.surface.seaLevel; this.water = new Mesh(mk(a.wp, dr, new Float32Array(a.hh.length).fill(sea), Math.abs(sea - a.cH) + 10), P.waterMat); this.water.position.copy(this.centre); this.water.visible = false; this.water.renderOrder = 5; P.group.add(this.water); }
+    this.mesh = new Mesh(mk(a.p, at(a.n, 3), a.hh, 0, at(a.n2, 3)), P.terrainMat); this.mesh.position.copy(this.centre); this.mesh.visible = false; P.group.add(this.mesh);
+    if (a.wp) { const sea = P.surface.seaLevel; this.water = new Mesh(mk(a.wp, dr, a.wh, Math.abs(sea - a.cH) + a.hmax - a.hmin + 60), P.waterMat); this.water.position.copy(this.centre); this.water.visible = false; this.water.renderOrder = 5; P.group.add(this.water); }
     this.ready = true;
   }
   show(v) { if (this.mesh) this.mesh.visible = v; if (this.water) this.water.visible = v; }
@@ -309,7 +345,7 @@ export class Planet {
     }
     const u = this.uniforms = {
       ...ATMO_UNIFORMS(), uColorMap: { value: this.colorTex }, uNightMap: { value: textures[s.night] || this.colorTex }, uCloudMap: { value: textures[s.clouds] || this.colorTex }, uNoise: { value: detailNoiseTexture() }, uGC: { value: groundArrays() ? groundArrays().color : blankArray() }, uGN: { value: groundArrays() ? groundArrays().normal : blankArray() }, uPhoto: { value: groundArrays() && quality.photoGround !== false ? 1 : 0 },
-      uHasNight: { value: textures[s.night] ? 1 : 0 }, uHasClouds: { value: textures[s.clouds] ? 1 : 0 }, uCloudShift: { value: 0 }, uVol: { value: [0, 1500, 3700, 0] }, uVolNoise: { value: blankVolume() }, uVolBody: { value: new Matrix3() }, uVolMod: { value: new Vector3() }, uAmbient: { value: new Vector3(0.02, 0.02, 0.025) },
+      uHasNight: { value: textures[s.night] ? 1 : 0 }, uHasClouds: { value: textures[s.clouds] ? 1 : 0 }, uCloudShift: { value: 0 }, uPl: { value: new Matrix3() }, uPlR: { value: [0, 0, 1, 0] }, uShF: { value: blankTex() }, uShW: { value: blankTex() }, uPSoil: { value: new Vector3() }, uPRock: { value: new Vector3() }, uPVeg: { value: new Vector3() }, uPv: { value: [0, 0, 0, 0] }, uPx: { value: [0, 0, 0, 0] }, uSplit: { value: this.splitFactor }, uTree: { value: 0 }, uClear: { value: 0 }, uLow: { value: [0, 0, 0, -3e4] }, uTone: { value: new Vector3(1, 1, 1) }, uStrata: { value: Array.from({ length: 8 }, () => new Vector4()) }, uVol: { value: [0, 1500, 3700, 0] }, uVolNoise: { value: blankVolume() }, uVolBody: { value: new Matrix3() }, uVolMod: { value: new Vector3() }, uAmbient: { value: new Vector3(0.02, 0.02, 0.025) },
       uFogColor: { value: new Vector3() }, uFogDensity: { value: 0 }, uSkyZenith: { value: new Vector3() }, uSkyHorizon: { value: new Vector3() }, uTime: { value: 0 },
       uSeaLevel: { value: this.surface.hasOcean ? this.surface.seaLevel : -1e9 }, uShadowMap: { value: null }, uShadowMatrix: { value: new Matrix4() }, uShadow: { value: new Vector3() }, uWaterColor: { value: new Vector3().fromArray(this.surface.waterColor || [0.01, 0.06, 0.13]) }, uUnderwater: { value: 0 },
       uEmissive: { value: this.surface.emissive ? 1 : 0 }, uGas: { value: this.isGas ? 1 : 0 }, uSnow: { value: s.type === 'earth' ? 1 : 0 }, uTint: { value: new Vector3().fromArray(s.tint || [1, 1, 1]) }, uCloudFade: { value: 1 }, uCloudMore: { value: 0 }, uLake: { value: s.type === 'earth' ? new Vector4(...HANGAR, this.radius) : new Vector4(0, 0, 0, 0) }, uDry: { value: s.type === 'earth' || this.surface.hasOcean ? 1 : 0 }, uRingN: { value: new Vector3(0, 1, 0) }, uRing: { value: [0, 0, 0, 0] }, uRingMap: { value: null },
@@ -318,6 +354,8 @@ export class Planet {
     const defines = { ATMO_VIEW_STEPS: quality.groundAtmoSteps ?? 6, ATMO_LIGHT_STEPS: quality.groundLightSteps ?? 3 };
     this.terrainMat = new ShaderMaterial({ uniforms: u, vertexShader: COMMON_VERT, fragmentShader: TERRAIN_FRAG, defines, side: DoubleSide });
     this.waterMat = new ShaderMaterial({ uniforms: u, vertexShader: COMMON_VERT, fragmentShader: WATER_FRAG, defines, transparent: true, side: DoubleSide });
+    this.terrainFar = new ShaderMaterial({ uniforms: u, vertexShader: early(COMMON_VERT), fragmentShader: late(TERRAIN_FRAG), defines, side: DoubleSide });
+    this.waterFar = new ShaderMaterial({ uniforms: u, vertexShader: early(COMMON_VERT), fragmentShader: late(WATER_FRAG), defines, transparent: true, side: DoubleSide });
     this.index = new BufferAttribute(patchIndex(this.res), 1);
     this.roots = FACES.map((_, f) => new Patch(this, f, 0, 0, 0));
     this.queue = []; this.frame = 0; this.patchCount = 0;
@@ -366,17 +404,17 @@ export class Planet {
     const near = dist < this.radius * 1.6;
     this.groundHeight = near ? this.heightAt(dirC) : 0;
     this.altitude = dist - this.radius - this.groundHeight;
-    const sea = this.surface.hasOcean ? this.surface.seaLevel : -Infinity;
-    this.seaAltitude = dist - this.radius - sea; this.underwater = this.surface.hasOcean && this.seaAltitude < 0;
+    let sea = this.surface.hasOcean ? this.surface.seaLevel : -Infinity; if (this.surface.waterAt && near && this.surface.places.length) { const w = this.surface.waterAt(dirC.x, dirC.y, dirC.z); sea = w > -1e8 ? w : -Infinity; }
+    this.seaAltitude = dist - this.radius; this.waterAlt = dist - this.radius - sea; this.underwater = this.surface.hasOcean && this.waterAlt < 0;
     const u = this.uniforms;
     updateAtmoUniforms(u, rel, this.radius, this.radius + (this.def.atmosphere ? this.def.atmosphere.top : 0), sunDir, env.sunColor);
     u.uTime.value = env.time % 10000; u.uUnderwater.value = this.underwater ? 1 : 0;
     const sky = env.sky;
     u.uAmbient.value.fromArray(sky.ambient); u.uSkyZenith.value.fromArray(sky.zenith); u.uSkyHorizon.value.fromArray(sky.horizon);
-    if (this.underwater) { const k = clamp(1 + this.seaAltitude / 250, 0.05, 1) * (0.25 + 0.75 * sky.day); u.uFogColor.value.fromArray(this.surface.waterColor).multiplyScalar(3.5 * k); u.uFogDensity.value = 0.028; }
+    if (this.underwater) { const k = clamp(1 + this.waterAlt / 250, 0.05, 1) * (0.25 + 0.75 * sky.day); u.uFogColor.value.fromArray(this.surface.waterColor).multiplyScalar(3.5 * k); u.uFogDensity.value = 0.028; }
     else if (this.isGas && this.altitude < 0) { u.uFogColor.value.fromArray(sky.horizon); u.uFogDensity.value = 2e-5; }
     else u.uFogDensity.value = 0;
-    if (this.atmo) { this.atmo.update(rel, sunDir, env.sunColor); this.atmo.mesh.visible = !this.underwater; }
+    if (this.atmo) { this.atmo.update(rel, sunDir, env.sunColor, dist - this.radius); this.atmo.mesh.visible = !this.underwater; }
     if (this.clouds) {
       u.uCloudShift.value = (env.time * 4e-6) % 1;
       u.uCloudMore.value = env.cloudMore || 0; u.uCloudFade.value = clamp(Math.abs(this.seaAltitude - this.cloudAlt) / 2500, 0, 1);       // dissolve while flying through the deck
@@ -397,7 +435,7 @@ export class Planet {
     this.quiet = this.queue.length || this.inflight || this.arrived.length ? 0 : (this.quiet || 0) + 1; this.settled = this.quiet > 2;      // nothing left to refine for a few frames running
     while (this.arrived.length && performance.now() - t0 < this.buildBudgetMs) { const [p, a] = this.arrived.shift(); p.pending = false; if (p.alive !== false && !p.ready) p.finish(a); }
     const threads = this.crew && this.crew.ok;
-    if (threads) while (this.queue.length && this.crew.room > 0) { const p = this.queue.shift(); p.queued = false; if (p.ready || p.pending || p.alive === false) continue; p.pending = true; this.inflight++; this.crew.run(this.def, p.request(), (a) => { this.inflight--; if (a && !this.gone) this.arrived.push([p, a]); else p.pending = false; }); }
+    if (threads) while (this.queue.length && this.crew.room > 0) { const p = this.queue.shift(); p.queued = false; if (p.ready || p.pending || p.alive === false) continue; p.pending = true; p.stale = false; this.inflight++; const ep = p.epoch || 0; this.crew.run(this.def, p.request(), (a) => { this.inflight--; if ((p.epoch || 0) !== ep) return; if (a && !this.gone) this.arrived.push([p, a]); else p.pending = false; }); }
     else while (this.queue.length && performance.now() - t0 < this.buildBudgetMs) { const p = this.queue.shift(); p.queued = false; if (!p.ready && p.alive !== false) p.build(); }
     for (const p of this.queue) p.queued = false; this.queue.length = 0;
     return this.altitude;
@@ -417,12 +455,17 @@ export class Planet {
     } else if (p.children && this.now - Math.max(...p.children.map((c) => c.lastUsed)) > 2500) {   /* unused for 2.5 s by the clock, so slow machines free memory just as fast */ for (const c of p.children) { c.alive = false; c.dispose(); } p.children = null; }
     if (p.children) this._hide(p.children);
     if (!p.ready) { if (!p.queued && !p.pending) { p.queued = true; this.queue.push(p); } return; }
-    p.show(!beyond); if (!beyond) this.patchCount++;
+    p.show(!beyond); if (!beyond) { this.patchCount++; const far = d > Math.max((p.edge / this.res) * 16, 90); p.mesh.material = far ? this.terrainFar : this.terrainMat; if (p.water) { p.water.material = far ? this.waterFar : this.waterMat; if (d > 310 && !this.underwater && this.surface.hasOcean && p.hmax < this.surface.seaLevel - 20) p.mesh.visible = false; } }      // the sea floor under far, opaque water is never seen
   }
   _hide(list) { for (const c of list) { c.show(false); if (c.children) this._hide(c.children); } }
+  /** The ground around a direction has changed: rebuild every square within `ang` radians of it. */
+  refresh(dir, ang) {
+    const walk = (p) => { const near = Math.acos(clamp(p.centreDir.dot(dir), -1, 1)) < ang + (p.edge * 0.75) / this.radius; if (!near) return; if (p.children) { for (const c of p.children) walk(c); if (p.level > 1 && p.children.some((c) => c.stale)) { for (const c of p.children) { c.alive = false; c.dispose(); } p.children = null; } } if (p.mesh || p.pending) { p.stale = true; if (p.level > 1 || true) { const kids = p.children; p.children = null; p.dispose(); p.children = kids; p.pending = false; p.epoch = (p.epoch || 0) + 1; } } };
+    for (const r of this.roots) walk(r); this.arrived = this.arrived.filter(([p]) => !p.stale); this.quiet = 0;
+  }
   dispose() {
     this.gone = true; this.arrived.length = 0; for (const r of this.roots) r.dispose();
-    this.terrainMat.dispose(); this.waterMat.dispose(); if (this.atmo) this.atmo.dispose();
+    this.terrainMat.dispose(); this.waterMat.dispose(); this.terrainFar.dispose(); this.waterFar.dispose(); if (this.atmo) this.atmo.dispose();
     if (this.clouds) { this.clouds.geometry.dispose(); this.cloudMat.dispose(); }
     if (this.rings) { this.rings.geometry.dispose(); if (this._ownRingMap) this.rings.material.map.dispose(); this.rings.material.dispose(); }
     if (this._pix) this.colorTex.dispose(); this._bake = null; this.queue.length = 0;

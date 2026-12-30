@@ -9,7 +9,7 @@ const moonEl = (aKm, e, i, periodDays, L0 = 0, peri = 0, node = 0) => ({ a: aKm 
 // Scattering coefficients are per metre at the surface. density0 (kg/m^3) and scaleHeight drive aerodynamics.
 const ATM = {
   earth: { top: 100e3, betaR: [5.8e-6, 13.5e-6, 33.1e-6], HR: 8000, betaM: 2.1e-5, HM: 1200, g: 0.76, density0: 1.225, scaleHeight: 8500, pressureBar: 1.013, soundSpeed: 340 },
-  mars: { top: 90e3, betaR: [8.0e-6, 5.6e-6, 2.9e-6], HR: 11100, betaM: 1.3e-5, HM: 8000, g: 0.65, mieColor: [1.0, 0.72, 0.5], density0: 0.020, scaleHeight: 11100, pressureBar: 0.006, soundSpeed: 240 },
+  mars: { top: 90e3, betaR: [8.0e-6, 5.6e-6, 2.9e-6], HR: 11100, betaM: 6.5e-6, HM: 8000, g: 0.65, mieColor: [1.0, 0.72, 0.5], density0: 0.020, scaleHeight: 11100, pressureBar: 0.006, soundSpeed: 240 },
   venus: { top: 140e3, betaR: [3.0e-5, 3.2e-5, 2.2e-5], HR: 15900, betaM: 6e-5, HM: 9000, g: 0.7, mieColor: [1.0, 0.9, 0.65], density0: 65, scaleHeight: 15900, pressureBar: 92, soundSpeed: 410 },
   titan: { top: 400e3, betaR: [1.6e-6, 1.2e-6, 0.6e-6], HR: 40000, betaM: 1.2e-5, HM: 60000, g: 0.6, mieColor: [1.0, 0.62, 0.25], density0: 5.4, scaleHeight: 20000, pressureBar: 1.45, soundSpeed: 194 },
   jupiter: { top: 400e3, betaR: [3.0e-7, 5.0e-7, 9.0e-7], HR: 27000, betaM: 2.5e-6, HM: 20000, g: 0.7, mieColor: [1.0, 0.9, 0.75], density0: 0.16, scaleHeight: 27000, pressureBar: 1, soundSpeed: 1000 },
@@ -35,7 +35,7 @@ export const SOLAR_SYSTEM = {
     { id: 'moon', name: 'Moon', kind: 'moon', parent: 'earth', radius: 1.7374e6, mass: 7.342e22, orbit: moonEl(384400, 0.0549, 5.145, 27.321661, 218.316, 83.353, 125.045), plane: 'ecliptic',
       rot: { poleRA: 269.9949, poleDec: 66.5392, W0: 38.3213, Wrate: 13.17635815 }, surface: { type: 'moon', color: 'moon_color', height: 'moon_height', tint: [0.46, 0.45, 0.44], heightMin: -9200, heightMax: 10800, roughness: 0.97 } },
     { id: 'mars', name: 'Mars', kind: 'planet', parent: 'sun', radius: 3.3895e6, mass: 6.4171e23, orbit: el(1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891),
-      rot: { poleRA: 317.68, poleDec: 52.89, W0: 176.63, Wrate: 350.89198226 }, atmosphere: ATM.mars, surface: { type: 'mars', color: 'mars_color', tint: [0.74, 0.8, 0.82], roughness: 0.92 } },
+      rot: { poleRA: 317.68, poleDec: 52.89, W0: 176.63, Wrate: 350.89198226 }, atmosphere: ATM.mars, surface: { type: 'mars', color: 'mars_color', height: 'mars_height', tint: [0.74, 0.8, 0.82], roughness: 0.92 } },
     { id: 'phobos', name: 'Phobos', kind: 'moon', parent: 'mars', radius: 11.1e3, mass: 1.0659e16, orbit: moonEl(9376, 0.0151, 1.08, 0.31891, 30), surface: { type: 'procedural', preset: 'asteroid' } },
     { id: 'deimos', name: 'Deimos', kind: 'moon', parent: 'mars', radius: 6.2e3, mass: 1.4762e15, orbit: moonEl(23463, 0.0003, 0.93, 1.263, 200), surface: { type: 'procedural', preset: 'asteroid' } },
     { id: 'jupiter', name: 'Jupiter', kind: 'planet', parent: 'sun', radius: 6.9911e7, mass: 1.8982e27, orbit: el(5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909),

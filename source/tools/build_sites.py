@@ -93,12 +93,12 @@ def earth(site, half, n, fine):
     if 'lake' in site and fine:
         lv, deep = site['lake']; m = (np.abs(ndi.uniform_filter(h, 5) - lv) < (14 if lv > 100 else 9)) & (ndi.generic_gradient_magnitude(h, ndi.sobel) / 8 / px < 0.05); m = ndi.binary_closing(ndi.binary_opening(m, iterations=2), iterations=3); lab, k = ndi.label(m)
         if k:
-            c = np.argmax(np.bincount(lab.ravel())[1:]) + 1; m = ndi.binary_fill_holes(lab == c) & (h < lv + 12); d = ndi.distance_transform_edt(m); h = np.where(m, lv - 1 - deep * np.clip(d / (d.max() * 0.55), 0, 1) ** 0.7, np.maximum(h, lv + 0.6)); h = ndi.gaussian_filter(h, 0.6); print('   lake area', round(m.sum() * px * px / 1e6, 1), 'sq km')
+            c = np.argmax(np.bincount(lab.ravel())[1:]) + 1; m = ndi.binary_fill_holes(lab == c) & (h < lv + 12); d = ndi.distance_transform_edt(m); h = np.where(m, lv - 1 - deep * np.clip(d / (d.max() * 0.55), 0, 1) ** 0.7, np.where(ndi.binary_dilation(m, iterations=4), np.maximum(h, lv + 0.6), h)); h = ndi.gaussian_filter(h, 0.5); print('   lake area', round(m.sum() * px * px / 1e6, 1), 'sq km')
     return h
 def moon(site, half, n, fine): lat, lon = plane(site, half, n); h = deg_tiles(moont, lat, lon % 360, 4, 256, lambda A, B: (A, B), 90); return h
 def mars(site, half, n, fine):
     lat, lon = plane(site, half, n); h = deg_tiles(marst, lat, lon % 360, 1, 128, MK, 360); return np.where(np.isfinite(h), h, mola4(lat, lon % 360))
-FN = {'earth': earth, 'moon': moon, 'mars': mars}; TOP = {'mount-everest': 8849, 'k2': 8611}; meta = {}
+FN = {'earth': earth, 'moon': moon, 'mars': mars}; TOP = {}      # the two summits above 8,000 m are finished in ground.js from their surveyed heights; meta = {}
 mf = OUT + '/heights.json'
 if os.path.exists(mf): meta = json.load(open(mf))
 for site in SITES:

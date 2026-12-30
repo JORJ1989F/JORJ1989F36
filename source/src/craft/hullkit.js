@@ -28,7 +28,8 @@ const smudge = () => canvasTex('smudge', 256, 256, (g, W, H) => { const im = g.c
 function glowTexture() {
   return canvasTex('glow', 128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,.62)'); gr.addColorStop(0.35, 'rgba(255,255,255,.16)'); gr.addColorStop(0.7, 'rgba(255,255,255,.035)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
 }
-const P = (o) => new MeshPhysicalMaterial({ envMapIntensity: 1.15, ...o });
+const EDGE = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 vd = normalize(vViewPosition); float nv = dot(normal, vd); if (nv < 0.16) normal = normalize(normal + vd * (0.16 - nv)); }'); };      // surfaces seen edge-on keep facing the viewer a little, so outlines do not sparkle black
+const P = (o) => { const m = new MeshPhysicalMaterial({ envMapIntensity: 1.15, ...o }); m.onBeforeCompile = EDGE; m.customProgramCacheKey = () => 'edge'; return m; };
 export const FINISHES = {
   'white-ceramic': () => P({ color: 0xc6cac9, roughness: 0.3, roughnessMap: smudge(), clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.2 }),
   composite: () => P({ color: 0x8b9298, roughness: 0.36, metalness: 0.85, clearcoat: 0.35, bumpMap: panelMap('c', 10, 6, [2, 2]), bumpScale: 1.2, roughnessMap: smudge() }),

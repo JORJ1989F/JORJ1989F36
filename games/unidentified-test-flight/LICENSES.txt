@@ -15,3 +15,10 @@ Pictures and data by others
   Stars                               HYG Database, CC BY-SA 4.0
   Constellation lines                 d3-celestial, BSD 3-Clause
   3D engine                           three.js, MIT License
+
+Measured ground for the 100 named places (sites/ and maps/mars_height.png)
+  Earth: Viewfinder Panoramas elevation data by Jonathan de Ferranti (http://viewfinderpanoramas.org), via the public "jaanga" terrain repositories on GitHub.
+  Moon: NASA Lunar Reconnaissance Orbiter, LOLA laser altimeter. Public domain. Via github.com/jaanga/moon.
+  Mars: NASA Mars Global Surveyor, MOLA laser altimeter. Public domain. Via github.com/jaanga/mars and mars-heightmaps-128p.
+  Land and sea mask: global-land-mask (MIT), from GLOBE elevation data by NOAA. Public domain.
+  The cut-outs were resampled, smoothed and joined to finer modelled detail for this game.

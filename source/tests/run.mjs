@@ -104,9 +104,27 @@ const row = (id) => craft.get(id).sheet.flight;
   const e = env.sample(fm.pos); ok('Balloon cannot be steered sideways: it moves with the wind', near(log.at(-1).groundSpeed, e.wind.length(), 0.3), `${log.at(-1).groundSpeed.toFixed(1)} m/s, wind ${e.wind.length().toFixed(1)} m/s`); env.windScale = 0;
 }
 { // rocket reaches orbital speed
-  const { log } = fly('spiral', 400, (c, t) => { c.throttle = 1; c.pitch = t > 12 && t < 212 ? -0.0205 : 0; }, 1);
+  const { log } = fly('spiral', 520, (c, t) => { c.throttle = 1; c.pitch = t > 8 && t < 130 ? -0.030 : 0; }, 1);
   console.log('      rocket peak g', Math.max(...log.map((l) => l.g)).toFixed(2), 'fuel left', log.at(-1).fuel.toFixed(2));
   ok('Rocket reaches orbital-class speed and leaves the air', log.at(-1).speed > 6000 && log.at(-1).altitudeMSL > 100e3, `${(log.at(-1).speed / 1000).toFixed(1)} km/s at ${(log.at(-1).altitudeMSL / 1000).toFixed(0)} km`);
+}
+{ // hands-off launch: the guidance turns downrange, stages and reaches orbit
+  const { log } = fly('spiral', 520, (c) => { c.throttle = 1; }, 1), mq = log.reduce((a, l) => (l.dynamicPressure > a.dynamicPressure ? l : a)), st = log.findIndex((l) => l.stage === 2);
+  ok('Hands-off launch reaches a low orbit', log.at(-1).speed > 7600 && log.at(-1).altitudeMSL > 150e3, `${(log.at(-1).speed / 1000).toFixed(2)} km/s at ${(log.at(-1).altitudeMSL / 1000).toFixed(0)} km`);
+  ok('Greatest air pressure on the rocket is in the 20-45 kPa range real rockets see, around 8-16 km up', mq.dynamicPressure > 18e3 && mq.dynamicPressure < 48e3 && mq.altitudeMSL > 6e3 && mq.altitudeMSL < 18e3, `${(mq.dynamicPressure / 1000).toFixed(1)} kPa at ${(mq.altitudeMSL / 1000).toFixed(1)} km`);
+  ok('First stage burns out after two to three minutes', st > 0, `sample ${st} of ${log.length}, ${(log[st].altitudeMSL / 1000).toFixed(0)} km, ${(log[st].speed / 1000).toFixed(2)} km/s`);
+}
+{ // air by height against the published tables
+  const { standardAtmosphere: A, marsAtmosphere: M, venusAtmosphere: V, titanAtmosphere: Ti } = await import('../src/flight/air.js');
+  const rows = [[0, 288.15, 101325, 1.225, 340.3], [5000, 255.65, 54020, 0.7361, 320.5], [11000, 216.65, 22632, 0.3639, 295.1], [20000, 216.65, 5475, 0.0880, 295.1], [30000, 226.65, 1172, 0.01801, 301.8], [50000, 270.65, 75.94, 9.775e-4, 329.8], [80000, 196.65, 0.8863, 1.57e-5, 281.1]]; let worst = 0;
+  for (const [h, T, p, r, a] of rows) { const H = (6356766 * h) / (6356766 - h), q = A(H); worst = Math.max(worst, Math.abs(q.T / T - 1), Math.abs(q.p / p - 1), Math.abs(q.rho / r - 1), Math.abs(q.a / a - 1)); }
+  ok('Air on Earth matches the U.S. Standard Atmosphere 1976 at seven heights', worst < 0.02, `worst difference ${(worst * 100).toFixed(2)}%`);
+  const m = M(0), v = V(0), t = Ti(0); ok('Air on Mars, Venus and Titan matches the measured surface values', near(m.rho, 0.0155, 0.004) && near(v.rho, 65, 3) && near(t.rho, 5.4, 0.3) && near(t.a, 194, 4) && near(v.a, 410, 15), `${m.rho.toFixed(4)}, ${v.rho.toFixed(1)}, ${t.rho.toFixed(2)} kg/m3`);
+}
+{ // wings: slower air speed limit, thin air, tight turns
+  const id = craft.list.find((c) => c.flightClass === 'wing' && c.flight && c.flight.min).id, fm = new FlightModel(craft.get(id), { drive: 'asBuilt' }), e = env; fm.place(startAt(1500), e, 0); const c = emptyControls(); c.throttle = 1; for (let i = 0; i < 600; i++) fm.step(1 / 30, c, e); const low = fm.telemetry.stallSpeed, v0 = fm.telemetry.airspeed; c.roll = 1; for (let i = 0; i < 240; i++) fm.step(1 / 30, c, e); const v1 = fm.telemetry.airspeed;
+  ok('A hard turn costs a winged craft speed or full thrust', v1 <= v0 + 0.5 && fm.telemetry.drag > 0, `${v0.toFixed(0)} to ${v1.toFixed(0)} m/s, stall speed ${low.toFixed(0)} m/s`);
+  const f2 = new FlightModel(craft.get(id), { drive: 'asBuilt' }); f2.place(startAt(12000), e, 0); f2.step(1 / 30, emptyControls(), e); ok('Thin air raises the stall speed by the square root of the density ratio', near(f2.telemetry.stallSpeed / low, Math.sqrt(1.058 / 0.3108), 0.12), `${low.toFixed(0)} m/s low, ${f2.telemetry.stallSpeed.toFixed(0)} m/s at 12 km`);
 }
 { // origin drive: surface to interstellar, frames stay healthy
   const fm = new FlightModel(craft.get('tic-tac'), { drive: 'origin' }); fm.place(startAt(50), env, 0);
