@@ -24,7 +24,7 @@ float volShape(vec3 p, float h, float cover, bool fine) {
 }`;
 
 const FRAG = /* glsl */`
-uniform sampler2D tDepth, uWeather; uniform float uFarLog, uH, uR, uShift, uTime, uFade, uMaxDist; uniform vec2 uTan, uPix; uniform mat3 uCam, uToBody; uniform vec3 uMod, uDirC, uUp, uSun, uSunCol, uZen, uHor; varying vec2 vUv;
+uniform sampler2D tDepth, uWeather; uniform float uFarLog, uH, uR, uShift, uTime, uFade, uMaxDist, uSpin, uFrame, uClear; uniform vec2 uTan, uPix; uniform mat3 uCam, uToBody; uniform vec3 uMod, uDirC, uUp, uSun, uSunCol, uZen, uHor; varying vec2 vUv;
 ${CLOUD_GLSL}
 float hg(float mu, float g) { return (1.0 - g * g) / (12.566 * pow(max(1.0 + g * g - 2.0 * g * mu, 1e-4), 1.5)); }
 vec2 roots(float mu, float dh) { float a = (1.0 - mu * mu) / (2.0 * uR); float D = mu * mu - 4.0 * a * dh; if (D < 0.0) return vec2(-1.0); float q = -0.5 * (mu + (mu < 0.0 ? -1.0 : 1.0) * sqrt(D)); float x = a < 1e-12 ? 1e12 : q / a, y = abs(q) < 1e-9 ? 1e12 : dh / q; return vec2(min(x, y), max(x, y)); }
@@ -37,14 +37,16 @@ void main() {
   else if (uH < uVol.z) { t0 = 0.0; t1 = min(rb0, rt0); }
   else { t0 = rt0; t1 = min(rb0, max(roots(mu, uH - uVol.z).y, 0.0)); }
   t1 = min(min(t1, scene), uMaxDist); vec3 sum = vec3(0.0); float T = 1.0, first = -1.0;
+  t0 = max(t0, uClear);      // watching something: no cloud drifts between the lens and it
   if (t0 < t1) {
-    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), t = t0, cosS = dot(rd, uSun), sunUp = dot(uSun, uUp); vec3 sb = uToBody * uSun;
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uSpin * fract(uFrame * 0.61803)), t = t0, cosS = dot(rd, uSun), sunUp = dot(uSun, uUp); vec3 sb = uToBody * uSun;
     float ph0 = mix(hg(cosS, 0.72), hg(cosS, -0.22), 0.42) * 12.566, ph1 = mix(hg(cosS, 0.36), hg(cosS, -0.1), 0.45) * 12.566;
-    float a2 = (1.0 - mu * mu) / (2.0 * uR), st = 0.0; t += (45.0 + t0 * 0.018) * jit;
+    float a2 = (1.0 - mu * mu) / (2.0 * uR), st = 0.0; t += (45.0 + t0 * 0.018) * 1.7 * jit; float gap = 1.0;      // the first step is anywhere inside a whole empty stride, so distant clouds never show slices
     for (int i = 0; i < CLOUD_STEPS; i++) {
       if (t > t1 || T < 0.02) break; st = 45.0 + (t - t0 * 0.55) * 0.036 + t0 * 0.004;
       float h = uH + mu * t + a2 * t * t; vec3 p = uMod + rb * t, d = normalize(uDirC * uR + rb * t); p.x += uTime * 6.0; float cov = volCover(d, p, uWeather, uShift);
       float den = volShape(p, h, cov, t < 24000.0);
+      if (den > 0.004 && gap > 0.5 && t - t0 > st * 1.7) { t -= st * (0.55 + 0.9 * jit); gap = 0.0; continue; }      // back up and enter the cloud gently
       if (den > 0.004) {
         if (first < 0.0) first = t;
         float od = 0.0, ls = 55.0, lt = 0.0; for (int k = 0; k < LIGHT_STEPS; k++) { lt += ls; vec3 q = p + sb * lt; od += volShape(q, h + sunUp * lt, cov, k < 1) * ls; ls *= 1.9; }
@@ -53,7 +55,7 @@ void main() {
         vec3 amb = mix(uHor * 0.55 + uZen * 0.25, uZen * 0.75 + uHor * 0.45, r) * (0.55 + 0.45 * r);
         vec3 L = uSunCol * sunL * 0.60 + amb; float air = 1.0 - exp(-t / 52000.0); L = mix(L, uHor * 1.02, air);
         float a = 1.0 - exp(-ext * st); sum += L * a * T; T *= 1.0 - a; t += st;
-      } else t += st * 1.7;
+      } else { if (gap < -5.0) gap = 1.0; else if (gap < 0.5) gap -= 1.0; t += st * (gap > 0.5 ? 1.7 : 1.0); }
     }
     float far = smoothstep(uMaxDist, uMaxDist * 0.55, first < 0.0 ? 0.0 : first); sum *= far; T = mix(1.0, T, far);
   }
@@ -63,8 +65,8 @@ const MIX = /* glsl */`
 uniform sampler2D tDiffuse, tCloud, tDepth; uniform vec2 uPix; uniform float uFarLog; varying vec2 vUv;
 void main() {      // blend at full size; clouds from the far side of an edge are not allowed to bleed over it
   float d0 = texture2D(tDepth, vUv).r, ws = 0.0; vec4 c = vec4(0.0);
-  for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0) * uPix * 0.8; float d = texture2D(tDepth, vUv + o).r, w = exp(-abs(d - d0) * 220.0) * (i == 4 ? 1.6 : 1.0); c += texture2D(tCloud, vUv + o) * w; ws += w; }
-  c /= max(ws, 1e-4); vec4 s = texture2D(tDiffuse, vUv); gl_FragColor = vec4(s.rgb * c.a + c.rgb, s.a);
+  vec2 q = vUv / uPix, b = floor(q) + 0.5; for (int i = 0; i < 9; i++) { vec2 p = b + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0), a = max(1.5 - abs(q - p), 0.0); p *= uPix; float d = texture2D(tDepth, p).r, w = a.x * a.y * exp(-abs(d - d0) * 220.0); c += texture2D(tCloud, p) * w; ws += w; }      // whole low-size pixels only, each judged by the depth it was made with
+  if (ws < 0.02) { c += vec4(0.0, 0.0, 0.0, 1.0) * 0.02; ws += 0.02; } c /= ws; vec4 s = texture2D(tDiffuse, vUv); gl_FragColor = vec4(s.rgb * c.a + c.rgb, s.a);
 }`;
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -73,14 +75,14 @@ export class CloudPass extends Pass {
     super(); this.scale = quality.cloudScale || 0.5; this.enabled = false; this.needsSwap = true;
     this.rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false }); this.rt.texture.minFilter = this.rt.texture.magFilter = LinearFilter;
     const v3 = () => ({ value: new Vector3() }), fl = Math.log2(far + 1);
-    this.mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, blending: NoBlending, depthTest: false, depthWrite: false, defines: { CLOUD_STEPS: quality.cloudSteps || 48, LIGHT_STEPS: quality.cloudLight || 5 }, uniforms: { tDepth: { value: null }, uWeather: { value: null }, uFarLog: { value: fl }, uH: { value: 0 }, uR: { value: 1 }, uShift: { value: 0 }, uTime: { value: 0 }, uFade: { value: 1 }, uMaxDist: { value: 80000 }, uTan: { value: new Vector2() }, uPix: { value: new Vector2() }, uCam: { value: new Matrix3() }, uToBody: { value: new Matrix3() }, uMod: v3(), uDirC: v3(), uUp: v3(), uSun: v3(), uSunCol: v3(), uZen: v3(), uHor: v3(), uVolNoise: { value: null }, uVol: { value: [0, 1500, 3700, 0] } } });
+    this.mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, blending: NoBlending, depthTest: false, depthWrite: false, defines: { CLOUD_STEPS: quality.cloudSteps || 48, LIGHT_STEPS: quality.cloudLight || 5 }, uniforms: { tDepth: { value: null }, uWeather: { value: null }, uFarLog: { value: fl }, uH: { value: 0 }, uR: { value: 1 }, uShift: { value: 0 }, uTime: { value: 0 }, uFade: { value: 1 }, uMaxDist: { value: 80000 }, uClear: { value: 0 }, uSpin: { value: 0 }, uFrame: { value: 0 }, uTan: { value: new Vector2() }, uPix: { value: new Vector2() }, uCam: { value: new Matrix3() }, uToBody: { value: new Matrix3() }, uMod: v3(), uDirC: v3(), uUp: v3(), uSun: v3(), uSunCol: v3(), uZen: v3(), uHor: v3(), uVolNoise: { value: null }, uVol: { value: [0, 1500, 3700, 0] } } });
     this.mix = new ShaderMaterial({ vertexShader: VERT, fragmentShader: MIX, blending: NoBlending, depthTest: false, depthWrite: false, uniforms: { tDiffuse: { value: null }, tCloud: { value: this.rt.texture }, tDepth: { value: null }, uPix: { value: new Vector2() }, uFarLog: { value: fl } } });
     this.quad = new FullScreenQuad(this.mat); this.quad2 = new FullScreenQuad(this.mix);
   }
   setSize(w, h) { this.rt.setSize(Math.max(2, Math.round(w * this.scale)), Math.max(2, Math.round(h * this.scale))); this.mix.uniforms.uPix.value.set(1 / this.rt.width, 1 / this.rt.height); }
   render(renderer, writeBuffer, readBuffer) {
     this.mat.uniforms.tDepth.value = this.mix.uniforms.tDepth.value = readBuffer.depthTexture; this.mix.uniforms.tDiffuse.value = readBuffer.texture;
-    renderer.setRenderTarget(this.rt); this.quad.render(renderer); renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad2.render(renderer);
+    this.mat.uniforms.uFrame.value = (this.mat.uniforms.uFrame.value + 1) % 1000; renderer.setRenderTarget(this.rt); this.quad.render(renderer); renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad2.render(renderer);
   }
   dispose() { this.rt.dispose(); this.mat.dispose(); this.mix.dispose(); this.quad.dispose(); this.quad2.dispose(); }
 }

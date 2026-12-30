@@ -44,7 +44,7 @@ const set = save.settings; if (set.look !== 2) Object.assign(set, { res: 'auto',
 
 // ---------------------------------------------------------------- window: half the screen, drawn with a third-screen's pixels
 const SIZES = { third: 1 / 3, half: 1 / 2, twothirds: 2 / 3, full: 1 };
-let pipeline = null, scaleDown = 1, auto = { k: 0.667, top: 1, up: 0, down: 0 };
+let pipeline = null, watchCap = 0, scaleDown = 1, auto = { k: 0.667, top: 1, up: 0, down: 0 };
 function layout() {
   window.Box || (window.Box = { get third() { return set.size !== 'full'; }, set(v) { set.size = v ? 'half' : 'full'; dispatchEvent(new Event('resize')); } }, document.addEventListener('fullscreenchange', () => dispatchEvent(new Event('resize'))));   // for the Big picture and Full screen buttons (games/shared/screen.js)
   const f = SIZES[set.size] || 0.5, full = set.size === 'full' || !!document.fullscreenElement;
@@ -52,7 +52,8 @@ function layout() {
   if (!pipeline) return;
   const r = RESOLUTIONS[set.res], dpr = Math.min(window.devicePixelRatio || 1, 2) * scaleDown, fast = set.res === 'fast';
   const a = stage.clientWidth / stage.clientHeight, w = r ? r[0] : Math.round((fast ? window.innerWidth / 3 : stage.clientWidth * (set.res === 'auto' ? auto.k : 1)) * dpr);
-  pipeline.setResolution(Math.max(320, w), Math.max(180, r ? r[1] : Math.round(w / a)));
+  let W = Math.max(320, w), H = Math.max(180, r ? r[1] : Math.round(w / a)); if (watchCap && H > watchCap) { W = Math.round((W * watchCap) / H); H = watchCap; }      // a camera records a fixed number of lines, however big the window is
+  pipeline.setResolution(W, H);
 }
 
 async function main() {
@@ -328,7 +329,8 @@ async function main() {
   ui.addEventListener('input', (e) => { if (theater.type(e.target)) return; if (e.target.id === 'cfind') { craftFind = e.target.value; const p = e.target.selectionStart; show('craft'); const q = $('cfind'); q.focus(); q.setSelectionRange(p, p); return; } if (e.target.id === 'q') { pickQ = e.target.value.toLowerCase(); delete ui.dataset.pick; const pos = e.target.selectionStart; show('pilot'); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
 
   // ---------------------------------------------------------------- just watch
-  const theater = createTheater({ ui, stage, canvas, esc, save, persist, sight, plan: ASSETS.watch, voices: ASSETS.voices, world, env, director, rig, scene: () => pipeline.scene, fm: () => fm, hull: () => hull, members: () => members, formation: () => formation, setCraft: (id) => setCraft(id, 'origin'), atBody, setCam, show, showcase, volume: () => sound.volume,
+  const theater = createTheater({ ui, stage, canvas, esc, save, persist, sight, plan: ASSETS.watch, voices: ASSETS.voices, world, env, director, rig, scene: () => pipeline.scene, fm: () => fm, hull: () => hull, members: () => members, formation: () => formation, setCraft: (id) => setCraft(id, 'origin'), atBody, setCam, show, showcase, volume: () => sound.volume, wild: () => (save.watch || {}).move !== 'report', footage: () => pipeline.footage,
+    look: (name, o) => { pipeline.footage.use(name, o); director.exposureMul = name ? (o.dark > 0.6 ? 1 : o.dark > 0.2 ? 0.8 : 0.58) : 1; if (name) pipeline.setSensor('normal'); const cap = name ? 720 : 0; if (cap !== watchCap) { watchCap = cap; layout(); } }, clear: (d) => { if (pipeline.clouds) pipeline.clouds.mat.uniforms.uClear.value = d; }, detail: (on) => pipeline.setCloudDetail(on ? { steps: 64, scale: 0.55 } : null),
     loadNear: async (dir) => { const q = nearSites('earth', dir, 100)[0]; if (q) await director.loadPlace(q.s, siteData(q.s.id)); }, craftName: (id) => (craftCat.get(id) || {}).name || id });
 
   // ---------------------------------------------------------------- start
@@ -384,6 +386,7 @@ async function main() {
   window.__game.director = director; window.__game.pad = pad; window.__game.show = show; window.__game.count = { craft: craftCat.list.length, sight: sight.length, aliens: aliens.length };
   // Sharpness adapts to the machine: more pixels while it keeps up, fewer before it stutters, then lighter effects as a last step.
   function adapt() {
+    const shot = screen === 'watch' && pipeline.footage.cam; if (shot) fps *= 60 / shot.fps;      // a 30-picture camera at full speed is not a slow computer
     if (Q.get('noscale') || document.hidden) return;
     if (set.res === 'auto') {
       auto.up = fps > 55 ? auto.up + 1 : 0; auto.down = fps < 42 ? auto.down + 1 : 0;
@@ -398,7 +401,7 @@ async function main() {
     let dt = Math.min((now - last) / 1000, 0.1); last = now;
     try {
       const flying = screen === 'flight'; readPad(dt); let watching = screen === 'watch';
-      if (watching) { dt = theater.tick(dt, input, pad); watching = screen === 'watch'; } else if (!flying) padMenu();
+      if (watching) { dt = theater.tick(dt, input, pad); watching = screen === 'watch'; if (watching && theater.state.hold) { input.endFrame(); return; } } else if (!flying) padMenu();
       if (flying) {
         if (input.hit('pause') || pad.hit.has(9)) { show('paused'); input.endFrame(); return; }
         if (pad.hit.has(3)) input.pressed.add('KeyV'); if (pad.hit.has(2)) input.pressed.add('KeyT'); if (pad.hit.has(4)) input.pressed.add('KeyG'); if (pad.hit.has(8)) input.pressed.add('KeyK');
@@ -449,7 +452,7 @@ async function main() {
       const TT = fm.telemetry, SL = director.state, thr = fm.cls === 'rocket' ? (ctlState.throttle ?? 0) * (fm.fuel > 0 ? 1 : 0) : clamp(vRel / Math.max(fm.f.top || 100, 1), 0.1, 1), prop = fm.spec.shape === 'twin-prop' || fm.spec.shape === 'box-wing';
       fx.update(dt, { e, S: SL, cam, pos: fm.pos, quat: fm.quat, vs: fm.vs, R: hull.radius, T: TT, ground: gcol, sunCol: SL.sunLight || [1, 1, 1], amb: SL.ambLight || [0.1, 0.1, 0.1], thrust: thr, cls: fm.cls, prop, origin: fm.drive === 'origin', pxPerRad: pipeline.pxPerRad, inside: inCab, gLimit: figure ? figure.data.body.pilot.gTolerance : 9, flying: flying && !foot });
       { const u = pipeline.sensor.uniforms, g = flying && camIdx === 0 ? fx.grey : 0; if (g > 0.01 || greyed) { if (!greyed) greyBase = [u.uSat.value, u.uVignette.value, u.uGain.value]; greyed = g > 0.01; u.uSat.value = greyBase[0] * (1 - g * 0.95); u.uVignette.value = Math.max(greyBase[1], g * 1.05); u.uGain.value = greyBase[2] * (1 - g * 0.35); } }
-      sound.update(dt, { flying: flying || screen === 'paused' || (watching && theater.state.phase === 'play'), paused: screen === 'paused' || (watching && theater.state.paused), foot: !!foot || (watching && !['wing', 'rocket', 'multirotor'].includes(fm.cls)), cls: fm.cls, prop, origin: fm.drive === 'origin', thrust: thr, speed: vRel, airspeed: TT.airspeed || 0, density: e.underwater ? 1 : e.body && e.body.def.atmosphere ? (e.density || 0) / 1.225 : 0, mach: TT.mach || 0, q: TT.dynamicPressure || 0, inside: inCab, overWater: !!e.overWater, clearance: e.clearance ?? 1e9, underwater: !!e.underwater, heat: clamp((e.density || 0) * Math.pow(Math.min(TT.airspeed || 0, 12000), 3) / 6e9, 0, 1), landed: !!TT.landed });
+      sound.update(dt, { flying: flying || screen === 'paused' || (watching && theater.state.phase === 'play'), paused: screen === 'paused' || (watching && theater.state.paused), cam: watching && pipeline.footage.cam ? pipeline.footage.name : '', foot: !!foot || (watching && !['wing', 'rocket', 'multirotor'].includes(fm.cls)), cls: fm.cls, prop, origin: fm.drive === 'origin', thrust: thr, speed: vRel, airspeed: TT.airspeed || 0, density: e.underwater ? 1 : e.body && e.body.def.atmosphere ? (e.density || 0) / 1.225 : 0, mach: TT.mach || 0, q: TT.dynamicPressure || 0, inside: inCab, overWater: !!e.overWater, clearance: e.clearance ?? 1e9, underwater: !!e.underwater, heat: clamp((e.density || 0) * Math.pow(Math.min(TT.airspeed || 0, 12000), 3) / 6e9, 0, 1), landed: !!TT.landed });
       if (!window.__norender) pipeline.render(now / 1000);
       acc += dt; frames++; if (acc >= 1) { fps = frames / acc; acc = 0; frames = 0; if (!watching || (theater.state.phase === 'play' && theater.state.t > 2)) adapt(); }
       if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none'; }

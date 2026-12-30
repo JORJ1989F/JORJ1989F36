@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { Footage } from './footage.js';
 
 export const QUALITY = {
   low: { scatter: 0.45, galaxySteps: 22, label: 'Low (effects off)', bloom: false, msaa: 0, fxaa: true, patchRes: 24, splitFactor: 1.9, atmoViewSteps: 8, atmoLightSteps: 3, groundAtmoSteps: 4, groundLightSteps: 2, galaxyParticles: 15000, bakeWidth: 512, buildBudgetMs: 4, minCell: 3 },
@@ -79,7 +80,7 @@ export class Pipeline {
   }
   _build(w, h) {
     this.width = w; this.height = h; this.renderer.setSize(w, h, false);
-    if (this.composer) { for (const p of this.composer.passes) if (p.dispose) p.dispose(); this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer.dispose(); }
+    if (this.composer) { for (const p of this.composer.passes) if (p.dispose && !(this.footage && p === this.footage.pass)) p.dispose(); this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer.dispose(); }
     const rt = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: this.quality.msaa });
     rt.depthTexture = new DepthTexture(w, h, FloatType); this.composer = new EffectComposer(this.renderer, rt); this.composer.renderTarget2.depthTexture = new DepthTexture(w, h, FloatType);      // its own depth: the copy made by the composer would share one
     this.composer.setPixelRatio(1); this.composer.setSize(w, h);
@@ -93,12 +94,13 @@ export class Pipeline {
     this.composer.addPass(new OutputPass());
     this.fxaa = null; if (this.quality.fxaa) { this.fxaa = new ShaderPass(FXAAShader); this.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); this.composer.addPass(this.fxaa); }      // smooths edges for a fraction of what multisampling costs on finely divided ground
     this.sensor = new ShaderPass(SENSOR_SHADER); this.sensor.uniforms.uRes.value.set(w, h); this.composer.addPass(this.sensor);
+    this.footage = this.footage || new Footage(); this.footage.pass.uniforms.uRes.value.set(w, h); this.composer.addPass(this.footage.pass);      // real-camera look, used by Just Watch
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   /** Internal render size in pixels (up to 3840x2160). The canvas is stretched to its CSS box by the page. */
   setResolution(w, h) {
     if (w === this.width && h === this.height) return;
-    this.width = w; this.height = h; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.sensor.uniforms.uRes.value.set(w, h); if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.width = w; this.height = h; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.sensor.uniforms.uRes.value.set(w, h); this.footage.pass.uniforms.uRes.value.set(w, h); if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   setQuality(name) { this.qualityName = name; this.quality = QUALITY[name]; this._build(this.width, this.height); }
   /** mode: key of SENSOR_MODES. opts: { polarity: 'white'|'black', reticle, narcissus, grain } */
@@ -109,5 +111,7 @@ export class Pipeline {
   /** Pilot eyesight: { saturation, gain, warm, cool, vignette } on top of the normal view. */
   setVision(v = {}) { const u = this.sensor.uniforms; u.uSat.value = v.saturation ?? 1; u.uGain.value = v.gain ?? 1; u.uTint.value.set(v.warm ?? 0, v.cool ?? 0); if (this.sensorMode === 'normal' || !this.sensorMode) u.uVignette.value = v.vignette ?? 0; }
   get pxPerRad() { return this.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
+  /** Finer clouds for a zoomed-in camera: { steps, scale } or null for the normal setting. */
+  setCloudDetail(d) { const c = this.clouds; if (!c) return; const n = d ? Math.max(d.steps, this.quality.cloudSteps) : this.quality.cloudSteps, s = d ? Math.max(d.scale, this.quality.cloudScale) : this.quality.cloudScale; if (c.mat.defines.CLOUD_STEPS !== n) { c.mat.defines.CLOUD_STEPS = n; c.mat.needsUpdate = true; } if (c.scale !== s) { c.scale = s; c.setSize(this.width, this.height); } c.mat.uniforms.uSpin.value = d ? 1 : 0; }
   render(time) { this.sensor.uniforms.uTime.value = time % 1000; this.composer.render(); }
 }

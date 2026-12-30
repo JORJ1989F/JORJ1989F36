@@ -28,26 +28,48 @@ const smudge = () => canvasTex('smudge', 256, 256, (g, W, H) => { const im = g.c
 function glowTexture() {
   return canvasTex('glow', 128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,.62)'); gr.addColorStop(0.35, 'rgba(255,255,255,.16)'); gr.addColorStop(0.7, 'rgba(255,255,255,.035)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
 }
-const EDGE = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 vd = normalize(vViewPosition); float nv = dot(normal, vd); if (nv < 0.16) normal = normalize(normal + vd * (0.16 - nv)); }'); };      // surfaces seen edge-on keep facing the viewer a little, so outlines do not sparkle black
-const P = (o) => { const m = new MeshPhysicalMaterial({ envMapIntensity: 1.15, ...o }); m.onBeforeCompile = EDGE; m.customProgramCacheKey = () => 'edge'; return m; };
+// Every hull skin is worked over in the shader, in the craft's own coordinates: sheet metal that is never quite flat, grime that runs back
+// with the airflow, dull and shiny patches, hairline scratches, heat tint. This is what stops a surface looking like a computer drew it.
+const SKIN_NOISE = `
+uniform float uHR, uWear, uWave; varying vec3 vOP; varying vec3 vON;
+float skH(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float skN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(skH(i), skH(i + vec3(1, 0, 0)), f.x), mix(skH(i + vec3(0, 1, 0)), skH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(skH(i + vec3(0, 0, 1)), skH(i + vec3(1, 0, 1)), f.x), mix(skH(i + vec3(0, 1, 1)), skH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float skF(vec3 p) { return skN(p) * 0.55 + skN(p * 2.13 + 7.1) * 0.29 + skN(p * 4.37 + 3.7) * 0.16; }
+vec3 skP; float skA, skB, skC;`;
+const EDGE = (q) => {
+  q.uniforms.uHR = q.userR; q.uniforms.uWear = q.userW; q.uniforms.uWave = q.userV;
+  q.vertexShader = 'varying vec3 vOP; varying vec3 vON;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
+  q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + SKIN_NOISE)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+{ skP = vOP / uHR; float far = clamp(fwidth(skP.x) + fwidth(skP.y) + fwidth(skP.z), 0.0, 1.0), near = 1.0 - smoothstep(0.02, 0.09, far); skA = skF(skP * 3.1 + 11.0); skB = skF(vec3(skP.x * 17.0, skP.y * 17.0, skP.z * 1.9)); skC = mix(0.5, skN(skP * vec3(210.0, 210.0, 60.0)), near);
+  float under = smoothstep(0.35, -0.75, normalize(vON).y), grime = smoothstep(0.42, 0.78, skA * 0.62 + skB * 0.46 + under * 0.10);
+  diffuseColor.rgb *= 1.0 - uWear * (0.34 * grime + 0.10 * (skC - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.84, 0.72), uWear * 0.55 * grime); }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + uWear * ((skA - 0.46) * 0.42 + max(skB - 0.5, 0.0) * 0.55 + (skC - 0.5) * 0.16), 0.03, 1.0);')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (0.55 + 0.75 * skA + 0.35 * (skB - 0.5)) * mix(0.5, 1.12, abs(dot(normal, normalize(vViewPosition))));')      // light behind a panel is never even
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 vd = normalize(vViewPosition); vec3 dX = dFdx(-vViewPosition), dY = dFdy(-vViewPosition); float hh = (skF(skP * 5.3 + 2.0) * 1.0 + skF(vec3(skP.x * 11.0, skP.y * 11.0, skP.z * 6.0)) * 0.34) * uWave * uHR + (skC - 0.5) * 0.0003 * uWear * uHR; float hx = dFdx(hh), hy = dFdy(hh);
+  vec3 r1 = cross(dY, normal), r2 = cross(normal, dX); float det = dot(dX, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2); if (abs(det) > 1e-20) normal = normalize(abs(det) * normal - clamp(gr, -0.35 * abs(det), 0.35 * abs(det)));
+  float nv = dot(normal, vd); if (nv < 0.16) normal = normalize(normal + vd * (0.16 - nv)); }`);
+};      // surfaces seen edge-on keep facing the viewer a little, so outlines do not sparkle black
+const P = (o) => { const { wear = 1, wave = 0.010, ...rest } = o, m = new MeshPhysicalMaterial({ envMapIntensity: 1.15, ...rest }), R = { value: 1 }, W = { value: wear }, V = { value: wave }; m.userData.skin = R; m.onBeforeCompile = (q) => { q.userR = R; q.userW = W; q.userV = V; EDGE(q); }; m.customProgramCacheKey = () => 'skin3'; return m; };
 export const FINISHES = {
-  'white-ceramic': () => P({ color: 0xc6cac9, roughness: 0.3, roughnessMap: smudge(), clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.2 }),
+  'white-ceramic': () => P({ wear: 0.55, wave: 0.004, color: 0xc6cac9, roughness: 0.3, roughnessMap: smudge(), clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.2 }),
   composite: () => P({ color: 0x8b9298, roughness: 0.36, metalness: 0.85, clearcoat: 0.35, bumpMap: panelMap('c', 10, 6, [2, 2]), bumpScale: 1.2, roughnessMap: smudge() }),
-  'polished-metal': () => P({ color: 0xdfe3e6, roughness: 0.16, metalness: 0.94, roughnessMap: smudge(), clearcoat: 0.25 }),
-  'brushed-disc': () => P({ color: 0xc9ced2, roughness: 0.32, metalness: 0.82, bumpMap: panelMap('d', 24, 5, [1, 1], 9), bumpScale: 1.6, roughnessMap: panelMap('d', 24, 5, [1, 1], 9), clearcoat: 0.2 }),
+  'polished-metal': () => P({ wear: 0.75, wave: 0.0075, color: 0xc9cdd0, roughness: 0.16, metalness: 0.94, roughnessMap: smudge(), clearcoat: 0.25 }),
+  'brushed-disc': () => P({ wear: 1.1, wave: 0.009, color: 0xb9bec2, roughness: 0.32, metalness: 0.82, bumpMap: panelMap('d', 24, 5, [1, 1], 9), bumpScale: 1.6, roughnessMap: panelMap('d', 24, 5, [1, 1], 9), clearcoat: 0.2 }),
   'painted-metal': () => P({ color: 0xeef0f1, roughness: 0.34, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.18, bumpMap: panelMap('p', 14, 5, [4, 1], 12), bumpScale: 0.7 }),
   coated: () => P({ color: 0x4b4640, roughness: 0.38, metalness: 0.8, emissive: new Color(0xff9a50), emissiveIntensity: 0.16, bumpMap: panelMap('k', 8, 6, [1, 1], 3), bumpScale: 0.6 }),
   matte: () => P({ color: 0x3d4145, roughness: 0.78, metalness: 0.2, bumpMap: panelMap('m', 6, 4, [1, 1], 8, false), bumpScale: 0.8 }),
   carbon: () => P({ color: 0x1b1d20, roughness: 0.42, metalness: 0.25, clearcoat: 0.6, bumpMap: canvasTex('weave', 64, 64, (g) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = (x + y) % 2 ? 190 : 120; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x * 8, y * 8, 8, 8); } }, [10, 10]), bumpScale: 0.3 }),
   plastic: () => P({ color: 0x34383c, roughness: 0.5, clearcoat: 0.2 }),
-  foil: () => P({ color: 0xd2d6da, roughness: 0.16, metalness: 1, side: DoubleSide, bumpMap: reliefTexture('foil'), bumpScale: 3 }),
+  foil: () => P({ wear: 0.4, wave: 0.004, color: 0xd2d6da, roughness: 0.16, metalness: 1, side: DoubleSide, bumpMap: reliefTexture('foil'), bumpScale: 3 }),
   'red-foil': () => P({ color: 0xa01a14, roughness: 0.2, metalness: 1, side: DoubleSide, clearcoat: 0.6, bumpMap: reliefTexture('foil'), bumpScale: 4 }),
-  film: () => P({ color: 0xe2e5e7, roughness: 0.45, clearcoat: 0.3 }),
-  feather: () => P({ color: 0xffffff, vertexColors: true, roughness: 0.85, sheen: 0.4, side: DoubleSide }),
-  'mirror-panels': () => P({ color: 0xc7ccd2, roughness: 0.045, metalness: 1, bumpMap: panelMap('q', 4, 4, [1, 1], 21, false), bumpScale: 0.7 }),
+  film: () => P({ wear: 0.7, wave: 0.012, color: 0xe2e5e7, roughness: 0.45, clearcoat: 0.3 }),
+  feather: () => P({ wear: 0.4, wave: 0.0, color: 0xffffff, vertexColors: true, roughness: 0.85, sheen: 0.4, side: DoubleSide }),
+  'mirror-panels': () => P({ wear: 0.5, wave: 0.006, color: 0xc7ccd2, roughness: 0.045, metalness: 1, bumpMap: panelMap('q', 4, 4, [1, 1], 21, false), bumpScale: 0.7 }),
   'translucent-lit': () => P({ color: 0xffffff, roughness: 0.4, emissive: new Color(0xffb060), emissiveIntensity: 2.2, clearcoat: 0.6 }),
-  glass: () => P({ color: 0x0d1a22, roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.55, clearcoat: 1, envMapIntensity: 2.4, depthWrite: false }),
-  window: () => P({ color: 0x06090c, roughness: 0.04, metalness: 0.4, clearcoat: 1, envMapIntensity: 2 }),
+  glass: () => P({ wear: 0.25, wave: 0.001, color: 0x0d1a22, roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.55, clearcoat: 1, envMapIntensity: 2.4, depthWrite: false }),
+  window: () => P({ wear: 0.3, wave: 0.002, color: 0x06090c, roughness: 0.04, metalness: 0.4, clearcoat: 1, envMapIntensity: 2 }),
   dark: () => P({ color: 0x15171a, roughness: 0.5, metalness: 0.7 }), steel: () => P({ color: 0x8d8a86, roughness: 0.3, metalness: 1 }), 'black-metal': () => P({ color: 0x0c0d0f, roughness: 0.34, metalness: 0.75, clearcoat: 0.3, bumpMap: panelMap('b', 7, 7, [1, 1], 31, false), bumpScale: 1 }),
 };
 const mat = (name) => (FINISHES[name] || FINISHES.composite)();
@@ -85,9 +107,9 @@ function plume(r, L, hex, power = 3) {
 // ------------------------------------------------------------------ shapes (model space: -Z forward, +Y up, metres)
 const BUILDERS = {
   sphere(spec, m) {
-    const g = new Group(), r = spec.size.diameter / 2, metal = P({ color: 0xd4d9dd, roughness: 0.1, metalness: 1, roughnessMap: smudge(), clearcoat: 0.3 }); m.dispose();
+    const g = new Group(), r = spec.size.diameter / 2, metal = P({ wear: 0.85, wave: 0.006, color: 0xb9bdc0, roughness: 0.2, metalness: 1, roughnessMap: smudge(), clearcoat: 0.15 }); m.dispose();
     const pts = []; for (let i = 0; i <= 120; i++) { const a = -Math.PI / 2 + (i / 120) * Math.PI, dip = Math.exp(-((a / 0.012) ** 2)) * 0.007 + Math.exp(-(((Math.abs(a) - 0.62) / 0.009) ** 2)) * 0.004; pts.push([Math.cos(a) * r * (1 - dip), Math.sin(a) * r * (1 - dip)]); }
-    add(g, new Mesh(lathe(pts, 128), metal)); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; add(g, new Mesh(new CylinderGeometry(r * 0.018, r * 0.018, r * 0.01, 14), mat('dark')), Math.cos(a) * r * 0.992, 0, Math.sin(a) * r * 0.992).rotation.set(0, -a, Math.PI / 2); } g.userData.spin = 0.15; return g;
+    add(g, new Mesh(lathe(pts, 128), metal)); g.userData.spin = 0.15; return g;
   },
   'glow-sphere'(spec, m) {
     const g = new Group(), r = spec.size.diameter / 2, col = { red: 0xff3a1c, orange: 0xff8a30, white: 0xfff2dc, green: 0x40ff70 }[(spec.lights || ['orange'])[0]] || 0xff8a30; m.dispose();
@@ -231,7 +253,7 @@ export function buildHull(spec) {
   const build = BUILDERS[spec.shape] || BUILDERS.sphere, material = mat(spec.finish), body = build(spec, material), object = new Group(); object.name = spec.id || spec.shape; object.add(body);
   object.updateWorldMatrix(true, true);
   const box = new Box3(); body.traverse((o) => { if (o.isMesh && !o.userData.fx) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); const m = o.material; if (!m.transparent && !m.isMeshBasicMaterial && !m.isShaderMaterial) { o.castShadow = true; o.receiveShadow = true; } } });
-  const radius = box.isEmpty() ? 0.5 : Math.max(box.max.length(), box.min.length()), solid = ['glow-sphere', 'none', 'spot'].includes(spec.shape) || box.isEmpty();
+  const radius = box.isEmpty() ? 0.5 : Math.max(box.max.length(), box.min.length()); body.traverse((o) => { if (o.isMesh && o.material && o.material.userData.skin) o.material.userData.skin.value = Math.max(radius, 0.05); }); const solid = ['glow-sphere', 'none', 'spot'].includes(spec.shape) || box.isEmpty();
   if (solid) { const pm = new MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true }), p = new Mesh(new SphereGeometry(radius * 0.8, 20, 14), pm); p.renderOrder = 60; p.userData.fx = true; object.add(p); }      // a light has a place in space too: clouds behind it must not be drawn over it
   const field = box.isEmpty() || spec.shape === 'none' ? null : buildField(box, spec.fieldColor || 0x8fd8ff); if (field) { field.visible = false; object.add(field); }
   const originals = new Map(); let t = 0, flow = 0, thermal = false;

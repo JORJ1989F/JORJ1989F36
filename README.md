@@ -4,7 +4,7 @@
 
 - 500 pilots, each sculpted from what its account says, with a real skeleton: they breathe, blink, look around and walk
 - 118 craft: 18 kinds of object from the released videos, and 100 modeled on single famous cases from 1561 to 2024
-- Just Watch: all 385 sightings play one after another, narrated, first as the witness saw it and then through a camera
+- Just Watch: all 385 sightings play one after another, narrated, through the kind of camera of their day (phone, video tape, 8 mm film, infrared, night vision), moving the way witnesses describe. Every one is labeled as a recreation
 - Every craft flies two ways: as an engineer could build it today, or on the invented Origin drive
 - Test cards for every craft, 385 sightings to recreate where they happened, and seven voyages
 - 100 real places on Earth, the Moon and Mars, built from measured elevation, each with a fact card and a timed ring race; landmarks such as the pyramids, Stonehenge, the Green Bank Telescope and the Apollo landers stand at their published sizes

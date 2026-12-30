@@ -143,7 +143,7 @@ export class Director {
     {      // the eye (or camera) opens up for dim ground and low sun, and closes down for snow and salt
       let want = 1.12; if (nearest && S.body && nearAlt < nearest.radius * 0.4 && nearest.def.type !== 'gas' && S.upDotSun > -2) { const g = this._ex || (this._ex = [0.2, 0.2, 0.2]); if ((this._exT = (this._exT || 0) - dt) <= 0) { this._exT = 0.5; const q = this.groundColor(nearest.def, this._bd.copy(S.up).applyQuaternion(this._iq.copy(S.body.quat).invert())); if (q) for (let i = 0; i < 3; i++) g[i] = q[i]; }
         const lum = g[0] * 0.3 + g[1] * 0.59 + g[2] * 0.11, low = Math.max(S.upDotSun, 0.05), k = clamp(1 - nearAlt / (nearest.radius * 0.4), 0, 1); want = lerp(want, clamp((nearest.def.atmosphere ? 0.235 : 0.36) / Math.pow(Math.max(lum, 0.03) * Math.pow(low, 0.55), 0.62), 0.85, nearest.def.atmosphere ? 1.6 : 4.2), k * smoothstep(-0.1, 0.05, S.upDotSun)); want = lerp(want, nearest.def.atmosphere ? 3.6 : 2.2, k * (1 - smoothstep(-0.12, 0.05, S.upDotSun))); }
-      this.exposure = this.exposure ? this.exposure + (want - this.exposure) * (dt > 0.09 ? 1 : 1 - Math.exp(-dt * 1.8)) : want; this.pipeline.renderer.toneMappingExposure = this.exposure;
+      this.exposure = this.exposure ? this.exposure + (want - this.exposure) * (dt > 0.09 ? 1 : 1 - Math.exp(-dt * 1.8)) : want; this.pipeline.renderer.toneMappingExposure = this.exposure * (this.exposureMul || 1);
     }
     // light for craft and other standard materials
     const shadow = nearest && S.upDotSun < -0.02 && nearAlt < nearest.radius * 0.02 ? 0 : 1;
@@ -172,7 +172,7 @@ export class Director {
     if (nearest && S.body) {
       const rr = nearest.radius / (nearest.radius + Math.max(nearAlt, 0)); dip = -Math.sqrt(Math.max(0, 1 - rr * rr));
       const g = this.groundColor(nearest.def, this._bd.copy(up).applyQuaternion(this._iq.copy(S.body.quat).invert())), lit = Math.max(S.upDotSun, 0) * key * 1.7;
-      ground = [0, 1, 2].map((i) => Math.min(g[i], 0.75) * (lit * T[i] + sky.ambient[i] * 1.2) + 0.003);
+      ground = [0, 1, 2].map((i) => Math.min(g[i], 0.75) * (lit * T[i] + sky.ambient[i] * 1.2) + 0.003 + (sky.air || 0) * (sky.horizon[i] || 0) * 0.16);      // haze and glints: ground and sea seen in a mirror are never one flat color
       if (S.underwater) { const c = nearest.uniforms.uFogColor.value; ground = [c.x * 0.6, c.y * 0.6, c.z * 0.6]; }
     }
     // the light falling on small things here (dust, spray, vapour)
