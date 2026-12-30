@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright
 src = sys.argv[1]; part = int(sys.argv[2]) if len(sys.argv) > 2 else 0; of = int(sys.argv[3]) if len(sys.argv) > 3 else 1; a0 = int(sys.argv[4]) if len(sys.argv) > 4 else 0; a1 = int(sys.argv[5]) if len(sys.argv) > 5 else 9999
+ONLY = {int(x) for x in os.environ.get('ONLY', '').split(',') if x}; MOMENTS = [float(x) for x in os.environ.get('MOMENTS', '2.4,3.6,5.2').split(',')]
 O = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/data/watch/still/'; os.makedirs(O, exist_ok=True); W, H = 768, 432; rep = {}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio', '--disable-background-networking'])
@@ -14,9 +15,9 @@ with sync_playwright() as p:
     pg.evaluate("()=>{ window.g=__game; window.__manual=true; window.__norender=true; const o=g.theater.options; o.voice=false; o.caps=false; o.view='film'; o.cam=''; o.zoom='wide'; g.theater.state.zoomK=0.64; const s=document.createElement('style'); s.textContent='#th .vf,#th .bar,#th .tag2,#th .cap{display:none!important}'; document.head.appendChild(s); let c=performance.now(); window.tick=async(ok,max,ms=34)=>{let k=0; for(;k<max;k++){c+=ms; g.frame(c); if(ok())break; if(k%6===5)await new Promise(r=>setTimeout(r,1));}return k;}; g.theater.click({wpick:0}); g.theater.start('all'); }"); pg.wait_for_timeout(200)
     n = pg.evaluate('g.theater.plan.length'); t0 = time.time()
     for i in range(a0, min(n, a1)):
-        if i % of != part: continue
+        if i % of != part or ONLY and i + 1 not in ONLY: continue
         pg.evaluate("async(i)=>{ const T=g.theater,S=T.state; S.order=T.plan.map((_,k)=>k); T.go(i); }", i); best = None; seen = []
-        for t in (2.4, 3.6, 5.2):
+        for t in MOMENTS:
             r = pg.evaluate("async(t)=>{ const S=g.theater.state; window.__norender=true; const k=await tick(()=>S.phase==='play'&&S.t>=t-0.07,900); window.__norender=false; await tick(()=>false,2); window.__norender=true; const u=g.pipeline.footage.pass.uniforms, W=g.theater.watch; return [k<900, u.uObj.value.x, u.uObj.value.y, u.uObj.value.z, W.op?W.op.fov:0, !!(W.dance&&W.dance.gone(W.t0+W.t))]; }", t)
             im = Image.open(io.BytesIO(pg.screenshot(type='jpeg', quality=95, timeout=60000))).convert('RGB'); x, y, z = r[1] * W, (1 - r[2]) * H, max(r[3] * H, 3); s = -1.0
             if 0.06 * W < x < 0.94 * W and 0.05 * H < y < 0.95 * H and not r[5]:

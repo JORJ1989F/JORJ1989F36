@@ -428,8 +428,8 @@ export class Planet {
     }
     // level of detail
     const horizon = Math.acos(clamp(this.radius / Math.max(dist, this.radius + 1), -1, 1)) + Math.acos(clamp(this.radius / (this.radius + Math.max(this.surface.maxHeight, 1)), -1, 1));
-    this.patchCount = 0;
-    for (const r of this.roots) this._select(r, cam, dirC, dist, horizon);
+    this.patchCount = 0; this._rough = false;
+    for (const r of this.roots) this._select(r, cam, dirC, dist, horizon); this.footReady = !this._rough;      // the ground right under the camera is as fine as it gets
     const t0 = performance.now();
     this.queue.sort((a, b) => a._d - b._d);
     this.quiet = this.queue.length || this.inflight || this.arrived.length ? 0 : (this.quiet || 0) + 1; this.settled = this.quiet > 2;      // nothing left to refine for a few frames running
@@ -451,10 +451,10 @@ export class Planet {
       if (!p.children) p.children = [0, 1, 2, 3].map((k) => new Patch(this, p.face, p.level + 1, p.x * 2 + (k & 1), p.y * 2 + (k >> 1)));
       let all = true;
       for (const c of p.children) if (!c.ready) { all = false; if (!c.queued && !c.pending) { c.queued = true; c._d = d; this.queue.push(c); } }
-      if (all) { p.show(false); for (const c of p.children) this._select(c, cam, dirC, dist, horizon); return; }
+      if (all) { p.show(false); for (const c of p.children) this._select(c, cam, dirC, dist, horizon); return; } if (ang < half * 1.2) this._rough = true;
     } else if (p.children && this.now - Math.max(...p.children.map((c) => c.lastUsed)) > 2500) {   /* unused for 2.5 s by the clock, so slow machines free memory just as fast */ for (const c of p.children) { c.alive = false; c.dispose(); } p.children = null; }
     if (p.children) this._hide(p.children);
-    if (!p.ready) { if (!p.queued && !p.pending) { p.queued = true; this.queue.push(p); } return; }
+    if (!p.ready) { if (ang < half * 1.2) this._rough = true; if (!p.queued && !p.pending) { p.queued = true; this.queue.push(p); } return; }
     p.show(!beyond); if (!beyond) { this.patchCount++; const far = d > Math.max((p.edge / this.res) * 16, 90); p.mesh.material = far ? this.terrainFar : this.terrainMat; if (p.water) { p.water.material = far ? this.waterFar : this.waterMat; if (d > 310 && !this.underwater && this.surface.hasOcean && p.hmax < this.surface.seaLevel - 20) p.mesh.visible = false; } }      // the sea floor under far, opaque water is never seen
   }
   _hide(list) { for (const c of list) { c.show(false); if (c.children) this._hide(c.children); } }
