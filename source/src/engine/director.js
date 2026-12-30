@@ -182,7 +182,7 @@ export class Director {
     { const l = 1.7 * key * shadow * dayLight * (sys ? 1 : 0); S.sunLight = [0, 1, 2].map((i) => starCol[i] * T[i] * l); S.ambLight = [0, 1, 2].map((i) => (sky.ambient[i] || 0) * 1.1 + (sky.horizon[i] || 0) * 0.25); }
     // 3D clouds and the shadows they throw
     { const cp = this.pipeline.clouds, vol = cp && !!sys && cloudVolume(this.crew), ok = !!(vol && nearest && S.body && nearest.def.id === 'earth' && !S.underwater && nearest.seaAltitude < 42000); if (cp) cp.enabled = ok;
-      if (ok) { const el = Math.max(Math.asin(clamp(S.upDotSun, -1, 1)) * 57.3, 0), am = 1 / (Math.sin(el / 57.3) + 0.15 * Math.pow(el + 3.885, -1.253)), sc = [0, 1, 2].map((i) => starCol[i] * 9 * 0.19 * key * clamp((S.upDotSun + 0.09) / 0.12, 0, 1) * Math.exp(-(atm.betaR[i] * atm.HR * 0.75 + atm.betaM * 1.1 * atm.HM * 0.15) * am));
+      if (ok) { const el = Math.max(Math.asin(clamp(S.upDotSun, -1, 1)) * 57.3, 0), am = 1 / (Math.sin(el / 57.3) + 0.15 * Math.pow(el + 3.885, -1.253)), sc = [0, 1, 2].map((i) => starCol[i] * 9 * 0.19 * key * clamp((S.upDotSun + 0.022) / 0.06, 0, 1) * Math.exp(-(atm.betaR[i] * atm.HR * 0.75 + atm.betaM * 1.1 * atm.HM * 0.15) * am));
         const I = aimClouds(cp, vol, { camera: this.pipeline.camera, camQuat: this.pipeline.camera.quaternion, body: S.body, planet: nearest, camLocal, sunDir: S.sunDir, sunCol: sc, zenith: sky.zenith, horizon: sky.horizon, time: this.time, more: this.cloudMore }), u = nearest.uniforms;
         u.uVol.value = I.vol; u.uVolNoise.value = vol; u.uVolBody.value.setFromMatrix4(I.toBody); u.uVolMod.value.fromArray(I.mod); }
       else if (nearest && nearest.uniforms.uVol) nearest.uniforms.uVol.value = [0, 1500, 3700, 0]; }

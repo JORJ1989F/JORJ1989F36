@@ -52,8 +52,8 @@ void main() {
         float od = 0.0, ls = 55.0, lt = 0.0; for (int k = 0; k < LIGHT_STEPS; k++) { lt += ls; vec3 q = p + sb * lt; od += volShape(q, h + sunUp * lt, cov, k < 1) * ls; ls *= 1.9; }
         float ext = 0.045 * den, tau = od * 0.045, r = clamp((h - uVol.y) / (uVol.z - uVol.y), 0.0, 1.0);
         float sunL = exp(-tau) * ph0 + 0.55 * exp(-tau * 0.35) * ph1 + 0.32 * exp(-tau * 0.10); sunL *= mix(1.0, 1.0 - exp(-tau * 2.0 - den * 3.0), 0.35 * clamp(1.0 - cosS, 0.0, 1.0));
-        vec3 amb = mix(uHor * 0.55 + uZen * 0.25, uZen * 0.75 + uHor * 0.45, r) * (0.55 + 0.45 * r);
-        vec3 L = uSunCol * sunL * 0.60 + amb; float air = 1.0 - exp(-t / 52000.0); L = mix(L, uHor * 1.02, air);
+        vec3 amb = mix(uHor * 0.55 + uZen * 0.25, uZen * 0.75 + uHor * 0.45, r) * (0.40 + 0.60 * r) * (1.0 - 0.30 * smoothstep(0.25, 0.9, den) * (1.0 - r));
+        vec3 L = uSunCol * sunL * 0.64 + amb; float air = 1.0 - exp(-t / 52000.0); L = mix(L, uHor * 1.02, air);
         float a = 1.0 - exp(-ext * st); sum += L * a * T; T *= 1.0 - a; t += st;
       } else { if (gap < -5.0) gap = 1.0; else if (gap < 0.5) gap -= 1.0; t += st * (gap > 0.5 ? 1.7 : 1.0); }
     }
