@@ -211,9 +211,9 @@ void main() {
   float f0 = 1.0 - smoothstep(12.0, 90.0, dist), f1 = 1.0 - smoothstep(60.0, 900.0, dist), f2 = 1.0 - smoothstep(500.0, 9000.0, dist), f3 = 1.0 - smoothstep(6e3, 9e4, dist);
   vec4 s0 = texture2D(uNoise, p / 4.99970 + vec2(t * 0.09, t * 0.05)), s1 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 13.0031746 + vec2(-t * 0.05, t * 0.035)), s2 = texture2D(uNoise, p / 38.0139211 + vec2(t * 0.026, t * 0.011)), s3 = texture2D(uNoise, mat2(0.6, -0.8, 0.8, 0.6) * p / 121.362963 + vec2(-t * 0.010, t * 0.013)), s4 = texture2D(uNoise, p / 712.347826 + vec2(t * 0.003, -t * 0.002)), s5 = texture2D(uNoise, p / 5461.33333 + 0.2);
   float breeze = 0.55 + 0.9 * smoothstep(0.35, 0.65, s5.r);                                                             // calm patches and rougher ones
-  vec2 w = ((s0.gb - 0.5) * 0.55 * f0 + (s1.gb - 0.5) * 0.75 * f1 + (s2.gb - 0.5) * 0.95 * f2 + (s3.gb - 0.5) * 0.85 * f2 + (s4.gb - 0.5) * 0.45 * f3) * breeze;
+  vec2 w = ((s0.gb - 0.5) * 0.55 * f0 + (s1.gb - 0.5) * 0.75 * f1 + (s2.gb - 0.5) * 0.72 * f2 + (s3.gb - 0.5) * 0.40 * f2 + (s4.gb - 0.5) * 0.16 * f3) * breeze;
   vec3 N = normalize(up + (east * w.x + north * w.y) * 0.8);
-  float crest = s2.r * 0.5 + s3.r * 0.35 + s1.r * 0.3 * f1, foam = smoothstep(0.80, 0.93, crest * (0.86 + 0.18 * breeze)) * smoothstep(0.35, 0.75, s0.a * 0.6 + s1.a * 0.5) * f2;
+  float crest = s2.r * 0.5 + s3.r * 0.35 + s1.r * 0.3 * f1, foam = smoothstep(0.83, 0.95, crest * (0.84 + 0.20 * breeze)) * smoothstep(0.40, 0.78, s0.a * 0.6 + s1.a * 0.5) * (1.0 - smoothstep(260.0, 2400.0, dist));
   vec3 V = -rd;
   if (uUnderwater > 0.5) {                                   // looking up at the surface from below
     float c = max(dot(-N, V), 0.0), win = smoothstep(0.62, 0.72, c);      // Snell's window
@@ -231,6 +231,7 @@ void main() {
   vec3 base = texture2D(uColorMap, planetUv(normalize(vDir))).rgb;
   float shade = castShadow(vWorld) * volShadow(vWorld, normalize(vDir), 0.0, sunUp, uSunDir); { vec2 pq; vec3 pl = placeLight(normalize(vDir), pq); shade *= pl.y; sky *= mix(0.45, 1.0, pl.x); }
   vec3 body = mix(uWaterColor, base, 0.35) * (max(dot(up, uSunDir), 0.0) * shade * uSunColor * SUN_SURF * sunT + uAmbient * 1.3);
+  body *= 1.0 + 0.9 * smoothstep(0.0, 0.5, dot(w, w) * 3.0) * f1 * max(dot(normalize(east * w.x + north * w.y + 1e-5), -rd), 0.0) * day; body = mix(vec3(dot(body, vec3(0.3, 0.59, 0.11))), body, 0.74) * 0.86;      // light comes through the thin face of a wave turned toward you
   vec3 col = body * (1.0 - fres) + sky * fres + uSunColor * sunT * glint * day * shade * 2.2;
   if (uHasClouds > 0.5) col *= 1.0 - 0.4 * smoothstep(0.25, 0.8, texture2D(uCloudMap, planetUv(normalize(vDir)) + vec2(uCloudShift, 0.0)).r);
   col = mix(col, vec3(0.82, 0.86, 0.88) * (max(dot(up, uSunDir), 0.0) * shade * uSunColor * SUN_SURF * sunT + uAmbient), foam * 0.75);
