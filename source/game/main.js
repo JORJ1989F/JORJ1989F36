@@ -44,7 +44,8 @@ const set = save.settings; if (set.look !== 2) Object.assign(set, { res: 'auto',
 const SIZES = { third: 1 / 3, half: 1 / 2, twothirds: 2 / 3, full: 1 };
 let pipeline = null, scaleDown = 1, auto = { k: 0.667, top: 1, up: 0, down: 0 };
 function layout() {
-  const f = SIZES[set.size] || 0.5, full = set.size === 'full';
+  window.Box || (window.Box = { get third() { return set.size !== 'full'; }, set(v) { set.size = v ? 'half' : 'full'; dispatchEvent(new Event('resize')); } }, document.addEventListener('fullscreenchange', () => dispatchEvent(new Event('resize'))));   // for the Big picture and Full screen buttons (games/shared/screen.js)
+  const f = SIZES[set.size] || 0.5, full = set.size === 'full' || !!document.fullscreenElement;
   stage.style.width = (full ? window.innerWidth : Math.max(520, Math.round(window.innerWidth * f))) + 'px'; stage.style.height = (full ? window.innerHeight : Math.max(300, Math.round(window.innerHeight * f))) + 'px';
   if (!pipeline) return;
   const r = RESOLUTIONS[set.res], dpr = Math.min(window.devicePixelRatio || 1, 2) * scaleDown, fast = set.res === 'fast';
