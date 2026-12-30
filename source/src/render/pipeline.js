@@ -84,7 +84,7 @@ export class Pipeline {
     const rt = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: this.quality.msaa });
     rt.depthTexture = new DepthTexture(w, h, FloatType); this.composer = new EffectComposer(this.renderer, rt); this.composer.renderTarget2.depthTexture = new DepthTexture(w, h, FloatType);      // its own depth: the copy made by the composer would share one
     this.composer.setPixelRatio(1); this.composer.setSize(w, h);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.base = new RenderPass(this.stage ? this.stage.scene : this.scene, this.stage ? this.stage.cam : this.camera); this.composer.addPass(this.base);
     this.clouds = null; if (this.quality.cloudSteps) { this.clouds = new CloudPass(this.quality, this.camera.far); this.clouds.setSize(w, h); this.composer.addPass(this.clouds); }
     this.bloom = null;
     if (this.quality.bloom) { this.bloom = new UnrealBloomPass(new Vector2(w, h), 0.34, 0.6, 1.3);
@@ -110,6 +110,8 @@ export class Pipeline {
   }
   /** Pilot eyesight: { saturation, gain, warm, cool, vignette } on top of the normal view. */
   setVision(v = {}) { const u = this.sensor.uniforms; u.uSat.value = v.saturation ?? 1; u.uGain.value = v.gain ?? 1; u.uTint.value.set(v.warm ?? 0, v.cool ?? 0); if (this.sensorMode === 'normal' || !this.sensorMode) u.uVignette.value = v.vignette ?? 0; }
+  /** Draw another scene through the same lens and finish, or null to go back to the world. */
+  setStage(scene, cam) { this.stage = scene ? { scene, cam } : null; this.base.scene = scene || this.scene; this.base.camera = cam || this.camera; if (this.clouds) this.clouds.enabled = false; this.footage.use(null); }
   get pxPerRad() { return this.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
   /** Finer clouds for a zoomed-in camera: { steps, scale } or null for the normal setting. */
   setCloudDetail(d) { const c = this.clouds; if (!c) return; const n = d ? Math.max(d.steps, this.quality.cloudSteps) : this.quality.cloudSteps, s = d ? Math.max(d.scale, this.quality.cloudScale) : this.quality.cloudScale; if (c.mat.defines.CLOUD_STEPS !== n) { c.mat.defines.CLOUD_STEPS = n; c.mat.needsUpdate = true; } if (c.scale !== s) { c.scale = s; c.setSize(this.width, this.height); } c.mat.uniforms.uSpin.value = d ? 1 : 0; }

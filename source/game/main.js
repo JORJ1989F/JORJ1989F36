@@ -28,6 +28,7 @@ import { CraftCatalog, MPH, FT } from '../src/craft/catalog.js';
 import { buildHull } from '../src/craft/hullkit.js';
 import '../src/craft/reported.js';
 import { createTheater } from './theater.js';
+import { createMeet } from '../src/meet/meet.js';
 import { buildAlien } from '../src/alien/alienkit.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), canvas = $('view'), ui = $('ui'), hud = $('hud'), msg = $('msg'), Q = new URLSearchParams(location.search);
@@ -249,12 +250,14 @@ async function main() {
     rig.pos.copy(mt).addScaledVector(mv, dist).addScaledVector(up, dist * lift); rig.quat.setFromRotationMatrix(mm.lookAt(rig.pos, mt, up)); rig.fov = fov;
   }
   function show(name) {
+    if (name !== 'roster' && name !== 'meet' && meet.state.on) meet.close();
     screen = name; input.pressed.clear(); const inFlight = name === 'flight'; ui.className = inFlight ? '' : 'on' + (name === 'title' ? ' title' : ''); hud.className = inFlight ? 'on' : ''; if (inFlight) { ui.innerHTML = ''; canvas.focus(); return; }
     const pilot = aliens.find((a) => a.id === save.pilot), spec = craftCat.get(save.craft) || craftCat.list[0];
     if (name === 'watch') { ui.className = ''; ui.innerHTML = ''; canvas.focus(); return; } if (name === 'theater') { setFigure(null); return theater.list(); }
+    if (name === 'meet') { ui.className = ''; ui.innerHTML = ''; canvas.focus(); return; } if (name === 'roster') { setFigure(null); return meet.draw(); }
     if (name === 'title') { setCam(0); setFigure(null); showcase('title'); const v = Object.keys(save.voyages).length, b = Object.keys(save.best).length;
-      ui.innerHTML = `<h1>Unidentified<small>Test Flight</small></h1><p>Choose one of 500 reported beings, fly ${craftCat.list.length} craft drawn from released videos and famous reports, watch or recreate ${sight.length} sightings where they happened, explore 100 real places on Earth, the Moon and Mars, then leave for any galaxy.</p>
-        <div class="menu"><button class="primary" data-go="${pilot ? 'craft' : 'pilot'}">${pilot ? 'Continue as ' + esc(pilot.name) : 'Start'}</button><button data-go="theater">Just watch the sightings</button><button data-go="pilot">Choose pilot</button><button data-go="settings">Settings</button><button data-go="codex">Sources and notes</button></div>
+      ui.innerHTML = `<h1>Unidentified<small>Test Flight</small></h1><p>Choose one of 500 reported beings, fly ${craftCat.list.length} craft drawn from released videos and famous reports, watch or recreate ${sight.length} sightings where they happened,${ASSETS.talk ? ' sit down with any of them and ask questions,' : ''} explore 100 real places on Earth, the Moon and Mars, then leave for any galaxy.</p>
+        <div class="menu"><button class="primary" data-go="${pilot ? 'craft' : 'pilot'}">${pilot ? 'Continue as ' + esc(pilot.name) : 'Start'}</button><button data-go="theater">Just watch the sightings</button>${ASSETS.talk ? '<button data-go="cells">Meet the aliens</button>' : ''}<button data-go="pilot">Choose pilot</button><button data-go="settings">Settings</button><button data-go="codex">Sources and notes</button></div>
         <p style="font-size:11px;margin-top:12px">${b} tests passed · ${Object.keys(save.places || {}).length} of ${SITES.length} places found · ${v} of ${VOYAGES.length} voyages logged · ${Object.keys(save.flown).length} of ${craftCat.list.length} craft flown</p><p style="font-size:10px;margin:2px 0 0;opacity:.75">Produced by Jack Orville Rose Jr 2026</p>`; return; }
     if (name === 'pilot') { showcase('pilot'); hull.object.visible = false; const fams = [...new Set(aliens.map((a) => a.family))];
       const list = aliens.filter((a) => (!pickFam || a.family === pickFam) && (!pickQ || a.name.toLowerCase().includes(pickQ)));
@@ -303,7 +306,7 @@ async function main() {
       <p style="color:var(--dim)">Maps: NASA Blue Marble and LRO, Solar System Scope (CC BY 4.0; the Milky Way photograph is smoothed with added dust detail). Stars: HYG Database (CC BY-SA 4.0). Constellations: d3-celestial. Engine: three.js. Narrator: Kokoro voice model (Apache 2.0). Produced by Jack Orville Rose Jr.</p><div class="foot" style="border:0;padding:6px 0 0"><button data-go="title">Back</button></div></div>`; }
   }
   ui.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; sound.start(); sound.hit('click'); const d = b.dataset, spec = craftCat.get(save.craft); if (theater.click(d)) return;
+    const b = e.target.closest('button'); if (!b) return; sound.start(); sound.hit('click'); const d = b.dataset, spec = craftCat.get(save.craft); if (theater.click(d) || meet.click(d)) return; if (d.go === 'cells') { msg.textContent = 'Opening the cell house…'; setTimeout(() => { try { meet.open(); } finally { msg.textContent = ''; } }, 40); return; }
     if (d.watch) { theater.click({ wpick: sight.findIndex((s) => s.id === d.watch) }); return theater.start('one'); }
     if (d.go) { if (d.go === 'flight' && !mission) return show('mission'); if (d.go !== 'pilot') delete ui.dataset.pick; return show(d.go); }
     if (d.pick) { ui.dataset.pick = d.pick; return show('pilot'); }
@@ -326,12 +329,16 @@ async function main() {
     if (t.id === 's-sound') { set.sound = t.value; sound.setVolume({ off: 0, quiet: 0.25, normal: 0.6, loud: 1 }[t.value]); theater.volume(sound.volume); } if (t.id === 's-size') set.size = t.value; if (t.id === 's-res') { set.res = t.value; scaleDown = 1; auto = { k: 0.667, top: 1, up: 0, down: 0 }; } if (t.id === 's-stars') { set.stars = t.value === 'true'; director.setConstellations(set.stars); } if (t.id === 's-noon') set.noon = t.value === 'true'; if (t.id === 's-drive') save.drive = t.value;
     if (t.id === 's-quality') { set.quality = t.value; pipeline.setQuality(t.value); director._clear(); director._sys = null; setCam(camIdx); }
     persist(); layout(); });
-  ui.addEventListener('input', (e) => { if (theater.type(e.target)) return; if (e.target.id === 'cfind') { craftFind = e.target.value; const p = e.target.selectionStart; show('craft'); const q = $('cfind'); q.focus(); q.setSelectionRange(p, p); return; } if (e.target.id === 'q') { pickQ = e.target.value.toLowerCase(); delete ui.dataset.pick; const pos = e.target.selectionStart; show('pilot'); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
+  ui.addEventListener('input', (e) => { if (theater.type(e.target) || meet.type(e.target)) return; if (e.target.id === 'cfind') { craftFind = e.target.value; const p = e.target.selectionStart; show('craft'); const q = $('cfind'); q.focus(); q.setSelectionRange(p, p); return; } if (e.target.id === 'q') { pickQ = e.target.value.toLowerCase(); delete ui.dataset.pick; const pos = e.target.selectionStart; show('pilot'); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
 
   // ---------------------------------------------------------------- just watch
   const theater = createTheater({ ui, stage, canvas, esc, save, persist, sight, plan: ASSETS.watch, voices: ASSETS.voices, world, env, director, rig, scene: () => pipeline.scene, fm: () => fm, hull: () => hull, members: () => members, formation: () => formation, setCraft: (id) => setCraft(id, 'origin'), atBody, setCam, show, showcase, volume: () => sound.volume, wild: () => (save.watch || {}).move !== 'report', footage: () => pipeline.footage,
-    look: (name, o) => { pipeline.footage.use(name, o); director.exposureMul = name ? (o.dark > 0.6 ? 1 : o.dark > 0.2 ? 0.8 : 0.58) : 1; if (name) pipeline.setSensor('normal'); const cap = name ? 720 : 0; if (cap !== watchCap) { watchCap = cap; layout(); } }, clear: (d) => { if (pipeline.clouds) pipeline.clouds.mat.uniforms.uClear.value = d; }, detail: (on) => pipeline.setCloudDetail(on ? { steps: 64, scale: 0.55 } : null),
+    stills: ASSETS.stills, warm: (p) => { const q = nearSites('earth', latLonToDir(p.lat, p.lon), 100)[0]; if (q && siteData(q.s.id) && director.fetchPlace) director.fetchPlace(q.s, siteData(q.s.id)); },
+    look: (name, o) => { pipeline.footage.use(name, o); director.exposureMul = name ? (o.dark > 0.6 ? 0.8 : o.dark > 0.2 ? 0.8 : 0.58) : 1; director.skyDim = name ? (name.kind === 5 ? 1 : name.kind === 0 && name.night < 0.45 ? 0.16 : 0.025) : 1; if (name) pipeline.setSensor('normal'); const cap = name ? name.cap || 720 : 0; if (cap !== watchCap) { watchCap = cap; layout(); } }, clear: (d) => { if (pipeline.clouds) pipeline.clouds.mat.uniforms.uClear.value = d; }, detail: (on) => pipeline.setCloudDetail(on ? { steps: 110, scale: 0.6 } : null),
     loadNear: async (dir) => { const q = nearSites('earth', dir, 100)[0]; if (q) await director.loadPlace(q.s, siteData(q.s.id)); }, craftName: (id) => (craftCat.get(id) || {}).name || id });
+
+  // ---------------------------------------------------------------- meet the aliens
+  const talkHas = new Set(ASSETS.talkVoices ? ASSETS.talkVoices.web || Object.keys(ASSETS.talkVoices.data || {}) : []), meet = createMeet({ aliens, talk: ASSETS.talk, url: (k) => (talkHas.has(k) ? (ASSETS.talkVoices.web ? `talk/${k}.mp3` : 'data:audio/mpeg;base64,' + ASSETS.talkVoices.data[k]) : null), pipeline, input, get pad() { return pad; }, get gp() { return input.gamepad(); }, sound, ui, stage, canvas, esc, save, persist, show, exit: () => { meet.close(); show('title'); }, quality: () => ({ low: 0.85, medium: 1.05, high: 1.2, ultra: 1.35 }[set.quality] || 1) });
 
   // ---------------------------------------------------------------- start
   setCraft(save.craft); msg.textContent = ''; show('title');
@@ -354,9 +361,9 @@ async function main() {
     pad.rep = down[12] || down[13] ? pad.rep + dt : 0; if (pad.rep > 0.45) { pad.rep = 0.37; if (down[12]) pad.hit.add(12); if (down[13]) pad.hit.add(13); }
     pad.prev = down; return g;
   }
-  function padMenu() {
+  function padMenu(root = ui) {
     if (!pad.hit.size) return;
-    const items = [...ui.querySelectorAll('button:not(:disabled), select, input[type=search]')]; if (!items.length) return;
+    const items = [...root.querySelectorAll('button:not(:disabled), select, input[type=search]')]; if (!items.length) return;
     let i = items.indexOf(document.activeElement); const el = items[i], step = (d) => { i = i < 0 ? (ui.querySelector('.primary') ? items.indexOf(ui.querySelector('.primary')) : 0) : clamp(i + d, 0, items.length - 1); items[i].focus(); items[i].scrollIntoView({ block: 'nearest' }); };
     if (pad.hit.has(13)) step(1); else if (pad.hit.has(12)) step(-1);
     const cycle = (sel, d) => { sel.selectedIndex = (sel.selectedIndex + d + sel.options.length) % sel.options.length; const id = sel.id; sel.dispatchEvent(new Event('change', { bubbles: true })); const again = $(id); if (again) again.focus(); };
@@ -382,7 +389,7 @@ async function main() {
     fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), g.normal.clone().multiplyScalar(-above).add(new Vector3(-out, 0, 0).applyQuaternion(g.orient)).normalize()); } }); };
   window.__game.lookAt = (id) => { const b = world.system && world.system.get(id); if (b) { fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), b.pos.clone().sub(fm.pos).normalize()); rig.setMode('cockpit'); rig.yaw = 0; rig.pitch = 0.18; } };
   window.__game.at = (body, lat, lon, alt, heading = 0.6, hour = 0.55, craft = save.craft) => startMission({ kind: 'free', id: 'free', name: '', brief: '', go: () => atBody(body, lat, lon, alt, heading, hour), drive: 'origin', craft });
-  window.__game.theater = theater; window.__game.frame = frame; window.__game.craftList = () => craftCat.list; window.__game.foot = toggleFoot; window.__game.fx = fx; window.__game.sound = sound; window.__game.fm = () => fm; window.__game.figure = () => figure; window.__game.rig = rig; window.__game.setCam = setCam; window.__game.keys = (on) => { showKeys = on; };
+  window.__game.theater = theater; window.__game.meet = meet; window.__game.frame = frame; window.__game.craftList = () => craftCat.list; window.__game.foot = toggleFoot; window.__game.fx = fx; window.__game.sound = sound; window.__game.fm = () => fm; window.__game.figure = () => figure; window.__game.rig = rig; window.__game.setCam = setCam; window.__game.keys = (on) => { showKeys = on; };
   window.__game.director = director; window.__game.pad = pad; window.__game.show = show; window.__game.count = { craft: craftCat.list.length, sight: sight.length, aliens: aliens.length };
   // Sharpness adapts to the machine: more pixels while it keeps up, fewer before it stutters, then lighter effects as a last step.
   function adapt() {
@@ -400,8 +407,10 @@ async function main() {
     if (!window.__manual) requestAnimationFrame(frame); if (lost || window.__freeze) return;
     let dt = Math.min((now - last) / 1000, 0.1); last = now;
     try {
-      const flying = screen === 'flight'; readPad(dt); let watching = screen === 'watch';
-      if (watching) { dt = theater.tick(dt, input, pad); watching = screen === 'watch'; if (watching && theater.state.hold) { input.endFrame(); return; } } else if (!flying) padMenu();
+      readPad(dt); if (meet.state.on) {      // another place altogether: none of the sky is drawn
+        const m = meet.menuRoot(); if (screen === 'roster') padMenu(); else if (m) padMenu(m); meet.tick(dt, now / 1000); if (meet.state.on && !window.__norender) pipeline.render(now / 1000); acc += dt; frames++; if (acc >= 1) { fps = frames / acc; acc = 0; frames = 0; if (meet.state.t > 6) adapt(); } if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none'; } window.__game.ready = ++n > 3; window.__game.info = { fps, geo: pipeline.renderer.info.memory.geometries, tex: pipeline.renderer.info.memory.textures }; input.endFrame(); return; }
+      const flying = screen === 'flight'; let watching = screen === 'watch';
+      if (watching) { const tm = theater.menu(); if (tm) padMenu(tm); dt = theater.tick(dt, input, pad); watching = screen === 'watch'; if (watching && theater.state.hold) { input.endFrame(); return; } } else if (!flying) padMenu();
       if (flying) {
         if (input.hit('pause') || pad.hit.has(9)) { show('paused'); input.endFrame(); return; }
         if (pad.hit.has(3)) input.pressed.add('KeyV'); if (pad.hit.has(2)) input.pressed.add('KeyT'); if (pad.hit.has(4)) input.pressed.add('KeyG'); if (pad.hit.has(8)) input.pressed.add('KeyK');
@@ -452,7 +461,7 @@ async function main() {
       const TT = fm.telemetry, SL = director.state, thr = fm.cls === 'rocket' ? (ctlState.throttle ?? 0) * (fm.fuel > 0 ? 1 : 0) : clamp(vRel / Math.max(fm.f.top || 100, 1), 0.1, 1), prop = fm.spec.shape === 'twin-prop' || fm.spec.shape === 'box-wing';
       fx.update(dt, { e, S: SL, cam, pos: fm.pos, quat: fm.quat, vs: fm.vs, R: hull.radius, T: TT, ground: gcol, sunCol: SL.sunLight || [1, 1, 1], amb: SL.ambLight || [0.1, 0.1, 0.1], thrust: thr, cls: fm.cls, prop, origin: fm.drive === 'origin', pxPerRad: pipeline.pxPerRad, inside: inCab, gLimit: figure ? figure.data.body.pilot.gTolerance : 9, flying: flying && !foot });
       { const u = pipeline.sensor.uniforms, g = flying && camIdx === 0 ? fx.grey : 0; if (g > 0.01 || greyed) { if (!greyed) greyBase = [u.uSat.value, u.uVignette.value, u.uGain.value]; greyed = g > 0.01; u.uSat.value = greyBase[0] * (1 - g * 0.95); u.uVignette.value = Math.max(greyBase[1], g * 1.05); u.uGain.value = greyBase[2] * (1 - g * 0.35); } }
-      sound.update(dt, { flying: flying || screen === 'paused' || (watching && theater.state.phase === 'play'), paused: screen === 'paused' || (watching && theater.state.paused), cam: watching && pipeline.footage.cam ? pipeline.footage.name : '', foot: !!foot || (watching && !['wing', 'rocket', 'multirotor'].includes(fm.cls)), cls: fm.cls, prop, origin: fm.drive === 'origin', thrust: thr, speed: vRel, airspeed: TT.airspeed || 0, density: e.underwater ? 1 : e.body && e.body.def.atmosphere ? (e.density || 0) / 1.225 : 0, mach: TT.mach || 0, q: TT.dynamicPressure || 0, inside: inCab, overWater: !!e.overWater, clearance: e.clearance ?? 1e9, underwater: !!e.underwater, heat: clamp((e.density || 0) * Math.pow(Math.min(TT.airspeed || 0, 12000), 3) / 6e9, 0, 1), landed: !!TT.landed });
+      sound.update(dt, { flying: flying || screen === 'paused' || (watching && theater.state.phase === 'play'), paused: screen === 'paused' || (watching && theater.state.paused), cam: watching && pipeline.footage.cam ? pipeline.footage.cam.mic : '', foot: !!foot || (watching && !['wing', 'rocket', 'multirotor'].includes(fm.cls)), cls: fm.cls, prop, origin: fm.drive === 'origin', thrust: thr, speed: vRel, airspeed: TT.airspeed || 0, density: e.underwater ? 1 : e.body && e.body.def.atmosphere ? (e.density || 0) / 1.225 : 0, mach: TT.mach || 0, q: TT.dynamicPressure || 0, inside: inCab, overWater: !!e.overWater, clearance: e.clearance ?? 1e9, underwater: !!e.underwater, heat: clamp((e.density || 0) * Math.pow(Math.min(TT.airspeed || 0, 12000), 3) / 6e9, 0, 1), landed: !!TT.landed });
       if (!window.__norender) pipeline.render(now / 1000);
       acc += dt; frames++; if (acc >= 1) { fps = frames / acc; acc = 0; frames = 0; if (!watching || (theater.state.phase === 'play' && theater.state.t > 2)) adapt(); }
       if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none'; }
@@ -470,7 +479,7 @@ async function main() {
     } catch (err) { if (window.__game.errors.length < 5) { window.__game.errors.push(String((err && err.stack) || err)); console.error(err); msg.textContent = 'Something went wrong: ' + err.message + '\nPress Esc for the menu.'; } }
     input.endFrame();
   }
-  window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen !== 'flight' && screen !== 'watch') { if (screen === 'paused') show('flight'); else if (screen !== 'title') show('title'); } });
+  window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen !== 'flight' && screen !== 'watch' && !meet.state.on) { if (screen === 'paused') show('flight'); else if (screen !== 'title') show('title'); } });
   requestAnimationFrame(frame);
 }
 main().catch((e) => { msg.textContent = 'Could not start: ' + e.message; console.error(e); (window.__game = window.__game || { errors: [] }).errors.push(String(e.stack || e)); });

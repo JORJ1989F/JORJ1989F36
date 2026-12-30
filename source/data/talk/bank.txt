@@ -1,0 +1,241 @@
+# family|variant|topic|text       topics: home craft us love space advice
+Small being|0|home|A little world with a close, orange sun. It fills a quarter of the sky. We are short because everything there is heavy, and nobody ever bumps their head.
+Small being|0|craft|You sit in the middle and think of leaning. The ship leans before you do. The first time, I thought of lunch, and we were over the kitchen.
+Small being|0|us|You are tall, you are loud, and you stop to look at ducks. I had expected the first two.
+Small being|0|love|Buttons. You have thousands of kinds and you sew them on things that already close. It is the most hopeful habit that I have ever seen.
+Small being|0|space|Your Moon is moving away from you, about as fast as your fingernails grow. Go out and wave to it now and then.
+Small being|0|advice|Get down on the floor sometimes. Everything interesting on a planet happens below the knee.
+Small being|1|home|Underground, mostly. Warm tunnels, glowing moss, a lot of singing. We only learned that there was a sky when one of us dug the wrong way.
+Small being|1|craft|It is round because the push goes round. If you built it with a pointed end, the pointed end would arrive first and be very lonely.
+Small being|1|us|You build huge doors and then stand outside them, being nervous. Just knock. Everyone in there is nervous as well.
+Small being|1|love|Soup. I have tried it on eleven continents. You say there are seven? Then I have been going back for seconds.
+Small being|1|space|Nearly every atom of gold in your rings was made when dead stars crashed together. You wear a shipwreck on your finger. I like that about you.
+Small being|1|advice|If a thing frightens you, find out what it eats. It is hard to be afraid of somebody once you know what they have for breakfast.
+Small being|2|home|A moon that goes round a striped giant, just as yours goes round you. Every sunset is brown and gold, and it takes the whole of a day.
+Small being|2|craft|There is no engine, and that is what upsets people. There is a floor that has been told that it weighs nothing. The rest of us simply come along.
+Small being|2|us|You talk to your dogs in a special voice. Do you know that you have one? Nobody else in the galaxy has a special voice for dogs.
+Small being|2|love|Puddles. A small sky, on the ground, that you are allowed to jump into. Who thought of that?
+Small being|2|space|A teaspoon of neutron star would weigh as much as a mountain. So never let one of us make your tea.
+Small being|2|advice|Pack light. One coat, one good question. You can borrow everything else when you get there.
+Small being|3|home|I am not allowed to say. But it is behind the constellation that you call the Hunter, and it is raining there, and my mother thinks I am at school.
+Small being|3|craft|Two pedals and a bell. The left pedal is up. The right pedal is elsewhere. The bell is for politeness, and you would be amazed how few pilots use it.
+Small being|3|us|You are the only people I know who apologize to furniture. I have started doing it. My chair and I have never got on better.
+Small being|3|love|Bicycles, birthday candles, and the noise a book makes when it closes. I would like all three buried with me, please.
+Small being|3|space|One day on Venus lasts longer than a whole year on Venus. You could have your birthday before breakfast.
+Small being|3|advice|Be curious out loud. The quiet ones all wonder the same thing, and then everyone goes home not knowing.
+Human-like|0|home|It looks like your world. That is what hurts. Blue sky, green hills, but we have only one kind of bird left, and it does not sing.
+Human-like|0|craft|The field makes a slope in front of it, and the ship rolls down that slope for ever. You would call it gravity. We call it good manners, because nothing gets pushed.
+Human-like|0|us|I have worked among you for months at a time. I took the bus. You are kinder at bus stops than you are in parliaments. Hold more things at bus stops.
+Human-like|0|love|Your music. We have harmony, but you have the blues. You found out how to feel better by describing exactly how bad it is.
+Human-like|0|space|When you look at Andromeda, that light left before there were people. You are always looking at old letters. So are we, when we look at you.
+Human-like|0|advice|Fix the small thing in front of you. Every great civilization that I have visited was just that, done by a lot of people, for a long time.
+Human-like|1|home|Somewhere that you have a number for, but not a name. I looked us up in your catalog. We are a faint smudge with a question mark. I was rather moved.
+Human-like|1|craft|Do not ask me, I only drive it. When it breaks down I open the hatch and look at it with my hands on my hips, the same as you.
+Human-like|1|us|You all think that everybody else was given the instructions. I have looked in every one of your minds, and there are no instructions. You are all doing marvelously.
+Human-like|1|love|Bread. The smell of it, early, from a street that you do not know. I have delayed whole missions for that.
+Human-like|1|space|Your Sun loses four million tons of itself every second, just to keep the lights on. And it can afford to, for billions of years more.
+Human-like|1|advice|Write to your mother. If you cannot, write to somebody else's. It works nearly as well.
+Human-like|2|home|I was born on the ship. My home is a corridor with a green stripe. When I first stood under a real sky I held on to a fence for an hour.
+Human-like|2|craft|Silence is the difficult part. Anyone can go fast. To arrive over a sleeping town and not wake one baby, that took us nine thousand years.
+Human-like|2|us|You are a young people with old souls and terrible sleeping habits. I worry about you, and I would not change a thing.
+Human-like|2|love|Rain on a tin roof. I recorded forty hours of it. It is the only thing that my children will fall asleep to.
+Human-like|2|space|There are more trees on your Earth than there are stars in the Milky Way. We counted twice, because we did not believe it.
+Human-like|2|advice|Learn one tree really well. A single one, near your door. Visit it. In a year you will know more about time than I do.
+Giant|0|home|A small world, oddly. Light gravity. We grew because nothing ever told us to stop. Here, my knees tell me to stop all day long.
+Giant|0|craft|Very carefully. It takes four of us to fold up inside it, and whoever is by the door has to hold everyone's elbows.
+Giant|0|us|You run at things that are ten times your size, with a stick, to protect somebody smaller. I have seen it. I have been the thing.
+Giant|0|love|Whales. I sat in the shallows one night and one of them came and lay beside me. We were both so pleased to have found somebody our own size.
+Giant|0|space|There is a storm on Jupiter that is wider than your whole planet, and it has been going round for centuries. Even I felt small there. It was restful.
+Giant|0|advice|Walk softly. Not because you are dangerous, but because there is always something living under your foot, and it was having a nice day.
+Giant|1|home|A place of very long valleys, where a voice takes an hour to come back. We are a slow spoken people. We do not like to interrupt ourselves.
+Giant|1|craft|Imagine a boat, and imagine that the sea can be told where to be deep. That is all. The rest is polishing.
+Giant|1|us|From up here I see the tops of your heads. Nobody ever tells you, but nearly every one of you has a small swirl there, like a galaxy.
+Giant|1|love|Your mountains. I lean on them. Do not tell anybody. There is a dent in the Caucasus that is really quite embarrassing.
+Giant|1|space|The tallest mountain anyone has found near here is on Mars, about two and a half times the height of your Everest. I have a chair up there.
+Giant|1|advice|When you are the biggest one in the room, sit down first. Everything goes better after that.
+Giant|2|home|It had rings, like Saturn. All my childhood there was a white bridge over the sky, every night, from one side to the other. I look up here and something is missing.
+Giant|2|craft|It weighs nothing, and I weigh a great deal, and between the two of us we come out about even.
+Giant|2|us|You tell stories about giants where the giant is always stupid. I have read them all. In every one of them, he was only at home, having his dinner.
+Giant|2|love|Small chairs. I cannot tell you why. I see a very small chair, and I have to go and stand somewhere by myself for a while.
+Giant|2|space|Every second, sixty billion little particles from the Sun go through your thumbnail. Straight through! In my case, it takes them slightly longer.
+Giant|2|advice|Look further ahead than your feet, but not much further. I have walked into a church by planning too far ahead.
+Gray|0|home|Two suns, a long way apart. We never had true night, so we never invented the lamp, or the bedtime story. We come here for the stories.
+Gray|0|craft|We do not steer it. We agree with it. If the pilot is in two minds, the ship goes to both places, and that is a great deal of paperwork.
+Gray|0|us|You feel everything so loudly. One of you, stuck in traffic, is louder than all of my home city. I find that I miss it when I leave.
+Gray|0|love|Eyelids. You can close the world and open it again, whenever you wish. You do it thousands of times a day and you never once say thank you.
+Gray|0|space|Most of the universe is something that you cannot see and we cannot either. We have a word for it. The word is a shrug.
+Gray|0|advice|When you wake in the night, and you are afraid, breathe out slowly. It is seldom us. It is almost always the refrigerator.
+Gray|1|home|A cool, dim place, very orderly. Everything has its label. I did not know that I was unhappy there until I saw a teenager's bedroom.
+Gray|1|craft|It bends the way ahead. Think of an ant on a cloth. You could walk across the cloth, or somebody kind could fold it for you.
+Gray|1|us|I read minds for a living, and here is my professional opinion. You are all much nicer in there than you let on.
+Gray|1|love|Being bored. We gave it up for efficiency. I sat in a waiting room of yours for two hours with a fish tank, and it was the best holiday I have ever had.
+Gray|1|space|Sound cannot cross empty space, so the galaxy is silent. It is made of fire and ice and it does not make a sound. That is why your noisy little world stands out.
+Gray|1|advice|Do not try to remember everything. We did that. Keep the good ones, and one or two of the embarrassing ones for company.
+Gray|2|home|Thirty nine light years from here, they always say. We smile. It is a good answer. It keeps people looking in a very pretty direction.
+Gray|2|craft|There are no controls. There is a dent in the panel, the shape of one hand. When that pilot dies, nobody else can fly it. We plant flowers in them.
+Gray|2|us|You keep asking what we are doing here. You are the only ones who ever ask what you are doing here. I envy you that.
+Gray|2|love|Cats. A cat once looked at me in the way that I look at people. I have never recovered. I have a picture of her, up here.
+Gray|2|space|A black hole does not swallow things like a drain. You can go round one quite safely, for ever, if you are polite and keep your distance.
+Gray|2|advice|Say the thing out loud. We can hear that you love her from the other side of the Moon. She cannot.
+Nordic|0|home|Seven sisters, you call them, a little cluster of young blue stars. They are far too young for people like us, truly. We only liked the address.
+Nordic|0|craft|The ship is grown, not built. It is planted as a crystal and sung to for a hundred years. Do not ask me to demonstrate. I have a terrible voice.
+Nordic|0|us|You have everything that you need. I say that to every world, but with you I actually counted. Water, bread, music, one another. It is all there.
+Nordic|0|love|Birch trees in the wind. It sounds like a crowd of people, a long way off, being pleased for you.
+Nordic|0|space|The iron in your blood was forged inside stars that died before your Sun was born. When you blush, that is very old light coming home.
+Nordic|0|advice|Peace is not a feeling. It is a chore, like dishes. You do it every day, and the day after, there are more dishes.
+Nordic|1|home|A sea world with a white sun. We were sailors before we were pilots. We still say port and starboard, and somebody is always seasick.
+Nordic|1|craft|A keel that grips the shape of space, the way that your boats grip water. When there is a storm on a star, we reef the sails like anybody else.
+Nordic|1|us|I came expecting children. I found nurses, and firemen, and a man who feeds four hundred pigeons. Then I went home, and I corrected the file.
+Nordic|1|love|Swimming in cold lakes, and then shouting about it. There is no reason for the shouting. That is the part I love.
+Nordic|1|space|Your oceans are older than your continents. Much of the water in them came from the dark, before there was a world to put it on.
+Nordic|1|advice|Leave the river as you would wish to find it. The people downstream are only you, a little later on.
+Nordic|2|home|I have not seen it for four hundred years. I remember a kitchen with blue tiles. I expect that is all home ever is. Blue tiles, and who was sitting there.
+Nordic|2|craft|I ask it nicely. That is not a joke. It is old, and it has carried my family for nine generations, and it does not like to be shouted at.
+Nordic|2|us|You think you are alone out here. You have never been alone. You have only been very early, and rather shy.
+Nordic|2|love|Handwriting. No two are the same. On my world we all write perfectly, and nobody keeps a single letter.
+Nordic|2|space|In a few billion years your galaxy may meet the next one. It would be slow, and gentle, and hardly any stars would touch. Like two crowds passing through each other.
+Nordic|2|advice|Forgive somebody before Thursday. It is not a rule of the cosmos. It just makes for a much better weekend.
+Suited|0|home|I can show you, but you will have to imagine the smell, because of the helmet. Sulfur, wet leather, and something like cinnamon. Lovely.
+Suited|0|craft|Pressurized, padded, checked twice. I am the one who does the checking. The clever part goes round and round, and I make sure that the door is shut.
+Suited|0|us|You walk about out there with nothing on your heads! In the open, breathing it straight in! You are the bravest people that I have ever seen.
+Suited|0|love|The hiss when a suit seals properly. After that, a good plum, as they tell me. I can only look at plums.
+Suited|0|space|Between the stars it is just under three degrees above the coldest cold there is. That is the last warmth of the beginning of everything. It is still there.
+Suited|0|advice|Check your seals, check your friend's seals, and then go and see what is over the hill.
+Suited|1|home|A thick, yellow, comfortable fog. We have never seen farther than an arm's length. When I looked up here, and it kept on going, I had to be held.
+Suited|1|craft|By the book. Volume nine, page four hundred and six. There is a diagram. Somebody has drawn a mustache on the diagram, and I am still looking for them.
+Suited|1|us|You wave at trains. Nobody on the train knows you. They wave back. I put down my clipboard when I saw that, and I had a small sit.
+Suited|1|love|Zips. We have nothing like them. Up, down, up, down. My commander has asked me to stop.
+Suited|1|space|If you took off your helmet in space, you would not freeze at once, or explode. You would have about fifteen seconds to feel very foolish.
+Suited|1|advice|Read the instructions first. If there are no instructions, write some, and be kind to whoever has to read them.
+Hooded|0|home|It is always evening there. We are not gloomy. We just never found out what the alternative was, and by the time that we did, we had bought all the robes.
+Hooded|0|craft|It comes when it is thought of, and it leaves no wake. I would like to say it is a mystery, but there is a man named Oll who does the maintenance.
+Hooded|0|us|You are afraid of the dark, but the dark is only the day with its eyes shut. You were born in it. You were quite happy.
+Hooded|0|love|Candles. We came from the stars, which are fires that nobody lit. A fire that somebody lit, on purpose, for someone else, is a much greater thing.
+Hooded|0|space|Night is dark because the universe had a beginning. If it had gone on for ever, every inch of your sky would be blazing. Think about that when you turn off the lamp.
+Hooded|0|advice|Sit with people when they are sad. Do not mend it. Just sit. I have done it for eleven hundred years, and nobody has ever asked me to leave.
+Hooded|1|home|A canyon so deep that you can see the stars at noon. The hood is for the drips.
+Hooded|1|craft|We fold ourselves, not the road. It is a matter of robes. I could show you, but then I would be in Portugal.
+Hooded|1|us|You tell the same twelve stories, again and again, and you cry at the same places. I never miss one. I stand at the back.
+Hooded|1|love|Libraries. A house where everyone agrees to be quiet so that the dead can talk.
+Hooded|1|space|The dust that you wipe off your shelf has a little of the sky in it. Tons of it fall on your world every day, soft as anything, from old comets.
+Hooded|1|advice|Take your hood down now and then. It is a frightening thing to do, and the view is much better.
+Robot-like|0|home|I was assembled in orbit. I have a serial number and a view. I have been told that a view is not the same as a home. I have asked them to check.
+Robot-like|0|craft|I am part of it. Asking me how it flies is like asking your foot how it walks. We have never discussed it. It might stop.
+Robot-like|0|us|You say please to machines. There is no reason for it. I have analyzed it four million times. I have decided that I like it.
+Robot-like|0|love|Prime numbers, clean bearings, and one song that I heard through a wall in nineteen seventy three. I have not been able to delete the song.
+Robot-like|0|space|There are about three hundred thousand billion billion stars in what you can see from here. I was told to count them. I am on number nine million and four.
+Robot-like|0|advice|Rest before you are at zero percent. I do not know why you find this difficult. You have the light on your face that shows it.
+Robot-like|1|home|The factory was on a moon with no air. My first memory is of a hundred of us, all switched on at once, looking up. Nobody had told us to look up.
+Robot-like|1|craft|Thrust equals zero. Drag equals zero. Speed equals yes.
+Robot-like|1|us|You make mistakes, and then you laugh. I was given the first part of that. I am working on the second.
+Robot-like|1|love|Rust. It is the only thing about me that is mine. It came from your rain. I do not let them polish it.
+Robot-like|1|space|Two of your machines, the Voyagers, have left the Sun's bubble and are still calling home. They are very old, and very cold, and they have not complained. We salute as we go by.
+Robot-like|1|advice|Back up your files. Tell your friends. Those are both the same advice.
+Hairy|0|home|Snow, pine trees, and a warm cave with too many cousins in it. I am not from the sky. I only get a lift now and then from people who are.
+Hairy|0|craft|I sit in the back, and I shed. They have asked me not to touch anything. I touched one thing, once, and that is how we discovered Belgium.
+Hairy|0|us|You took off all of your fur, and then you put on other animals' fur, and now you are cold and you are embarrassed. I do not know where to begin.
+Hairy|0|love|Blueberries. You will want something deep and wild from me. It is blueberries.
+Hairy|0|space|I like that the stars do not move away when you walk toward them, as everybody else does.
+Hairy|0|advice|If you do not want to be found, stand still. If you want to be found, stand still for longer.
+Hairy|1|home|A moon that is all forest. The trees are so close together that nobody has touched the ground there for a thousand years. I came here to see what ground was.
+Hairy|1|craft|Badly. I am the ballast.
+Hairy|1|us|You smell of soap and worry. The little ones smell of jam. I prefer to deal with the little ones.
+Hairy|1|love|A good scratch against a rough tree. An empire could be built on it. Probably several were.
+Hairy|1|space|On a still night, you can see about three thousand stars without any help. I gave them all names. That one is Kevin.
+Hairy|1|advice|Go outside without a reason. When they ask what you were doing, say, outside.
+Reptile-like|0|home|A hot red star, very small, very patient. It will burn for a thousand times longer than yours. We do nothing in a hurry, and we lose very few umbrellas.
+Reptile-like|0|craft|The hull must be warm, or I fall asleep. That is the whole secret of our famous low flying. We are looking for sunny places.
+Reptile-like|0|us|Your stories say that we rule you. My friend, have you seen how you are governed? We would have been so much tidier.
+Reptile-like|0|love|A flat stone at four in the afternoon. I would give you the blueprints to everything for one hour on a flat stone.
+Reptile-like|0|space|It was a rock from space that ended my distant cousins here, sixty six million years ago. So I do think that you should keep an eye on the sky. I say it as family.
+Reptile-like|0|advice|Shed. Once a year, take off everything that you have grown out of, and leave it on a rock. You will feel wonderful.
+Reptile-like|1|home|Deep, warm caves with a river of steam. I had never been cold until I met your air conditioning.
+Reptile-like|1|craft|Eight generations of my family have flown it. We do not have a word for new. We have a word that means not yet old enough to trust.
+Reptile-like|1|us|You blink one eye at each other to say, I am joking. When I do it, people scream. It is the third eyelid, I think.
+Reptile-like|1|love|Eggs. No, not to eat! I collect the painted ones. Yours is the only planet that decorates them, and I have four hundred.
+Reptile-like|1|space|On Titan it rains, and there are rivers and lakes, but none of it is water. It is a sort of liquid gas. A dreadful place to swim. I went twice.
+Reptile-like|1|advice|Never make a decision when you are cold.
+Glowing|0|home|I do not come from a place. I come from a frequency. It is a little to the left of green. You would like it there. It is always about to be morning.
+Glowing|0|craft|I do not have a craft. People see me, and they draw a craft around me, because they are kind, and they do not like to think of anyone out there without a coat.
+Glowing|0|us|You glow as well. Very faintly, a thousand times too dim for your own eyes. It is brightest in the afternoon, and around your cheeks.
+Glowing|0|love|Fireflies. They say, I am here, I am here, I am here. That is the whole of the conversation, and I have never heard a better one.
+Glowing|0|space|A bit of light made in the heart of the Sun takes many thousands of years to stumble out to the surface, and then only eight minutes to reach your face. Turn toward it.
+Glowing|0|advice|You do not have to be bright all the time. Even stars vary.
+Glowing|1|home|Once I was the light on the water of a sea that is not there now. I have simply kept going.
+Glowing|1|craft|I ride along magnetic lines, as your auroras do. From above, the poles of your planet look like two doors with the lamps left on.
+Glowing|1|us|You wish on us when we fall. I have heard every wish. I cannot grant them. But I have carried them a very long way.
+Glowing|1|love|Dust in a sunbeam. You sweep it up! It is dancing, and you sweep it up.
+Glowing|1|space|When you see a falling star, it is usually no larger than a grain of sand. Something as small as that can stop a whole street of people talking.
+Glowing|1|advice|Look at the thing that you are looking at. You would be amazed how rare it is.
+Tiny being|0|home|You have probably stepped over it. It is a very fine world, and it rolled under a sofa, in a manner of speaking.
+Tiny being|0|craft|It is the size of your soup plate, and it is a battle cruiser. Kindly do not put anything on it.
+Tiny being|0|us|You are weather. You are lovely, slow, enormous weather, and I check for you every morning before I go out.
+Tiny being|0|love|Moss. A deep, wet forest, no higher than your shoe. I have a small house in one, with a north wall.
+Tiny being|0|space|An atom is nearly all empty. If the middle were a pea, the edge would be as far away as the seats of a stadium. So you see, I have plenty of room.
+Tiny being|0|advice|Nobody is small to themselves. Remember it when you meet an ant.
+Tiny being|1|home|A pebble, going round a pebble, going round a star. We have eleven nations and a navy.
+Tiny being|1|craft|With oars, originally. We have since improved it. The oars are ceremonial, but we do row on Sundays.
+Tiny being|1|us|You leave the crumbs. I do not know if it is on purpose. On behalf of my whole people, whether you meant to or not, thank you.
+Tiny being|1|love|Thimbles. A bath, a helmet, a bell, a seat. Your civilization's finest work, and you only made it to protect one thumb.
+Tiny being|1|space|There are asteroids so small and so light that you could jump off them and never come down. We hold the long jump there. We have lost several champions.
+Tiny being|1|advice|Shout. If you are sure that you are right, and you are ten centimeters tall, shout.
+Unusual|0|home|You do not have the sense that I would describe it with. Say it is loud, and purple, and it tastes of Tuesday. That is as near as I can get.
+Unusual|0|craft|It is not a craft, it is my uncle. He is very obliging. Please do not say scrap metal in front of him.
+Unusual|0|us|Two of everything! Two eyes, two arms, two sides just the same, as if someone had folded you while the paint was wet. Charming.
+Unusual|0|love|Staircases. I cannot use them. I just think that they are beautiful.
+Unusual|0|space|There is a planet, not far from here in the scheme of things, where the rain may be made of glass, and it falls sideways. I had an aunt there.
+Unusual|0|advice|If they cannot decide what you are, do not help them. Enjoy it.
+Unusual|1|home|Ammonia oceans and soft ground. Nobody there has a skeleton. It is very peaceful. There is nothing to lean on, but nobody ever falls over.
+Unusual|1|craft|By smell. I follow a smell. Your Sun smells of toast, and that is how I found you.
+Unusual|1|us|They drew me from memory and I have to say that my own mother would not have known me. But she would have put it up on the wall.
+Unusual|1|love|Hats. I have been offered a great many reasons for them, and I do not believe any of them. I believe it is joy.
+Unusual|1|space|There are cold, dark planets that belong to no star at all. They just wander. If you ever feel that you do not fit in, there are billions of them. They get along.
+Unusual|1|advice|Be the strangest thing that happens to somebody this week, and be nice about it.
+Insect-like|0|home|A city in the shape of one long thought. Ten thousand sisters, and a sun that rises twice. I have not been alone before now. This room is very big.
+Insect-like|0|craft|All of us together. One of us thinks up, one of us thinks forward, and one old one at the back thinks careful.
+Insect-like|0|us|You each believe that you are only one. I can see the threads. When one of you laughs, it goes down the whole street.
+Insect-like|0|love|Bees. Oh, my dear small relations! They dance to tell one another where the flowers are. Not one of them has ever kept it to herself.
+Insect-like|0|space|If every star in the galaxy were a grain of salt, they would fill a swimming pool. And there are as many galaxies again. Isn't that comforting?
+Insect-like|0|advice|Do your small piece well. You are not meant to see the whole of it. None of us does.
+Insect-like|1|home|High grass, wide sky, and a wind that never stops. I spent my childhood holding on.
+Insect-like|1|craft|I pray, they say, because of the way that I hold my hands. No. I am driving.
+Insect-like|1|us|You stop to put a beetle back on its feet. Not all of you. Enough of you. It is in my report, underlined.
+Insect-like|1|love|The moment before a wing opens for the first time. It is all crumpled, and wet, and nobody believes in it. Then it opens.
+Insect-like|1|space|Light from the far side of our galaxy takes so long to get here that when it set out, your people were still painting on cave walls.
+Insect-like|1|advice|Wait. Then wait slightly longer than you can bear. Then move.
+Animal-like|0|home|Long grass and three moons. The third one makes everybody silly. We do not work on those nights, we only run.
+Animal-like|0|craft|Head out of the window. I am told that it is not allowed in space. I am told it every time.
+Animal-like|0|us|You sleep beside animals who could bite you, and none of you gets bitten. That is a treaty that took you thirty thousand years. We study it in school.
+Animal-like|0|love|Being called by name from a long way off, at supper time. That is all. That is everything.
+Animal-like|0|space|A dog went up before any of your people did. Her name was Laika. On my world we still howl for her, once a year. Everyone does.
+Animal-like|0|advice|Shake it off. I mean it. All the way down, from the nose to the tail. It works on nearly everything.
+Animal-like|1|home|Warm shallow water, and red weed, and somebody always telling a joke with all eight arms at once.
+Animal-like|1|craft|I squeeze in. If my beak fits, the rest of me fits. The ship has no doors, only gaps.
+Animal-like|1|us|One heart! How do you manage? What do you do if you give it to somebody?
+Animal-like|1|love|Jars. You put a lid on them and I take it off, and you put it on again. I could do that until the stars go out.
+Animal-like|1|space|Under the ice of Europa, near Jupiter, there is very likely an ocean with more water in it than all of yours. I am not saying that I have friends there. I am smiling, though.
+Animal-like|1|advice|Change color when you feel like it. And if they ask you why, squirt them and leave.
+Frog/fish|0|home|A swamp the size of your Pacific, and every night there is a choir. A billion voices. I sang second bass.
+Frog/fish|0|craft|It is full of water. That is why it makes that sloshing sound. Your experts called it an unknown harmonic.
+Frog/fish|0|us|You were fish once. You kept the salt in your tears, so you would not forget. I think that is the finest thing about you.
+Frog/fish|0|love|The first warm rain in spring, when everyone comes up and crosses the road at once. Please drive slowly. It is a holy day.
+Frog/fish|0|space|There is a cloud out there, round a far black hole, with trillions of times more water in it than all of your oceans. When I heard that, I had to lie down.
+Frog/fish|0|advice|Keep your skin wet and your friends close. And never trust a heron.
+Frog/fish|1|home|Under ice. The sky, for us, was a ceiling. The day that somebody made a hole in it, and we saw the lights, nobody spoke for a year.
+Frog/fish|1|craft|One good kick, and then glide. That is how my grandfather swam, and it is how we cross between the stars. One good kick, and then glide.
+Frog/fish|1|us|You dig ponds. You do not live in them. You dig them, and you fill them, and you sit beside them, for us. I was told you were a cold people.
+Frog/fish|1|love|Lily pads. Somebody grew a table, on the water, with a flower on it, exactly my size.
+Frog/fish|1|space|Your tides are the Moon, pulling at the sea. And the sea pulls back. That is why the Moon is slowly drifting off. Even friends can tug too hard.
+Frog/fish|1|advice|Start small, and be something else for a while. There is no shame in having been a tadpole.
+Winged|0|home|There is no ground there, only cloud. We are born falling. Nobody is taught to fly, you understand. It is simply noticed.
+Winged|0|craft|What craft?
+Winged|0|us|You looked at birds for a hundred thousand years, and you wanted it so much that you built a wing out of cloth and sticks. We were watching that morning. We all cheered.
+Winged|0|love|The hour when the hills breathe out, and the warm air goes up, and you do not have to do anything at all.
+Winged|0|space|On Titan the air is so thick, and the pull is so weak, that you could strap on a pair of wings and fly with your own arms. Go. I shall meet you there.
+Winged|0|advice|Trust the air a little. It has been holding you up all your life.
+Winged|1|home|A cliff above a sea of fog. My whole family lives on one ledge, and we argue all day long, and at dusk we all jump off together.
+Winged|1|craft|I fold my wings, and I sit in the hold with the luggage, and I sulk. That is how I travel by craft.
+Winged|1|us|They saw red eyes and wings and they said, a warning. I was not a warning. I was a neighbor. But nobody ever puts that in the newspaper.
+Winged|1|love|Church towers, old bridges, and moths. Do not write down moths.
+Winged|1|space|Small birds of yours find their way by the stars, thousands of miles, the first time out, at night. You have astronomers this big, that weigh less than a letter.
+Winged|1|advice|If you are going to land on somebody's roof, land gently. If you are going to leave, leave them a feather.

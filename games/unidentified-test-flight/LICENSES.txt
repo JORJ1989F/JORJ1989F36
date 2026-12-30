@@ -23,3 +23,7 @@ Measured ground for the 100 named places (sites/ and maps/mars_height.png)
   Mars: NASA Mars Global Surveyor, MOLA laser altimeter. Public domain. Via github.com/jaanga/mars and mars-heightmaps-128p.
   Land and sea mask: global-land-mask (MIT), from GLOBE elevation data by NOAA. Public domain.
   The cut-outs were resampled, smoothed and joined to finer modelled detail for this game.
+
+Camera looks in Just Watch
+  The 86 camera looks are imitations made for this game. They contain no footage, software or colour profiles from the cameras.
+  Camera and phone names belong to their owners, who did not make, sponsor or endorse this game.

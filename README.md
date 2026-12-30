@@ -5,6 +5,7 @@
 - 500 pilots, each sculpted from what its account says, with a real skeleton: they breathe, blink, look around and walk
 - 118 craft: 18 kinds of object from the released videos, and 100 modeled on single famous cases from 1561 to 2024
 - Just Watch: all 385 sightings play one after another, narrated, through the kind of camera of their day (phone, video tape, 8 mm film, infrared, night vision), moving the way witnesses describe. Every one is labeled as a recreation
+- 86 cameras to film them with: 30 iPhones, 34 Android phones and 22 others, from a VHS-C camcorder to a GoPro, a drone and a cinema camera. They copy each camera's look and are not made or endorsed by the makers
 - Every craft flies two ways: as an engineer could build it today, or on the invented Origin drive
 - Test cards for every craft, 385 sightings to recreate where they happened, and seven voyages
 - 100 real places on Earth, the Moon and Mars, built from measured elevation, each with a fact card and a timed ring race; landmarks such as the pyramids, Stonehenge, the Green Bank Telescope and the Apollo landers stand at their published sizes
@@ -32,7 +33,7 @@ Everything it needs is in its folder. Browsers block this kind of page when it i
 
 | Folder | What it holds |
 | --- | --- |
-| `games/unidentified-test-flight/` | The finished game: `index.html`, `game.js`, the pictures in `maps/`, the measured ground of each place in `sites/` and the narrator in `voice/` |
+| `games/unidentified-test-flight/` | The finished game: `index.html`, `game.js`, the pictures in `maps/`, the measured ground of each place in `sites/`, the narrator in `voice/` and the opening pictures of Just Watch in `still/` |
 | `games/unidentified-test-flight/art/` | Cover, banner and screenshots for the library |
 | `source/` | The code it is built from. `source/src/` is the engine, `source/game/` the game, `source/data/` the maps and the workbook catalogues |
 

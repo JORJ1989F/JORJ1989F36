@@ -1,0 +1,15 @@
+# kind|text    said by every voice
+cell|Oh. Is it my turn?
+cell|You came back. Most people only read the sign.
+cell|One moment. Let me stand up.
+cell|I heard your shoes from two floors away.
+walk|Which floor is this? They all smell the same.
+walk|You walk very quickly for someone with so few legs.
+walk|It is good to stretch. Take the long way, if you like.
+walk|Is there a window in that room? No. There never is.
+sit|Two chairs. So you do want to talk.
+sit|Is the lamp for you, or for me?
+sit|Good. Ask me something nobody has asked before.
+bye|Thank you for listening. It is the part people skip.
+bye|Leave the light on, would you?
+bye|Come again. I have a great many more of those.

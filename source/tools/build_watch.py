@@ -107,4 +107,7 @@ plan=[enc(i,x) for i,x in enumerate(S)]; plan+=[case(len(plan)+i,x,c) for i,(x,c
 for p in plan:
     p.pop('voice',None); L=LEN.get(str(p['n']))
     if L and os.path.exists(R+f"data/watch/voice/{p['n']:03d}.mp3"): p['voice']=L
+for q in plan:      # never on the join between two faces of the globe
+    for e in (-135, -45, 45, 135):
+        if abs(q['lon'] - e) < 0.6: q['lon'] = round(e - 0.9, 3)
 json.dump(plan,open(R+'data/watch/plan.json','w'),ensure_ascii=False,separators=(',',':')); print(len(plan),'sightings planned,',sum('voice' in p for p in plan),'with narration')

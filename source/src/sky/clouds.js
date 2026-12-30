@@ -39,11 +39,11 @@ void main() {
   t1 = min(min(t1, scene), uMaxDist); vec3 sum = vec3(0.0); float T = 1.0, first = -1.0;
   t0 = max(t0, uClear);      // watching something: no cloud drifts between the lens and it
   if (t0 < t1) {
-    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uSpin * fract(uFrame * 0.61803)), t = t0, cosS = dot(rd, uSun), sunUp = dot(uSun, uUp); vec3 sb = uToBody * uSun;
+    float gk = uSpin > 0.5 ? 0.42 : 1.0, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uSpin * fract(uFrame * 0.61803)), t = t0, cosS = dot(rd, uSun), sunUp = dot(uSun, uUp); vec3 sb = uToBody * uSun;
     float ph0 = mix(hg(cosS, 0.72), hg(cosS, -0.22), 0.42) * 12.566, ph1 = mix(hg(cosS, 0.36), hg(cosS, -0.1), 0.45) * 12.566;
-    float a2 = (1.0 - mu * mu) / (2.0 * uR), st = 0.0; t += (45.0 + t0 * 0.018) * 1.7 * jit; float gap = 1.0;      // the first step is anywhere inside a whole empty stride, so distant clouds never show slices
+    float a2 = (1.0 - mu * mu) / (2.0 * uR), st = 0.0; t += (45.0 + t0 * 0.018 * gk) * 1.7 * jit; float gap = 1.0;      // the first step is anywhere inside a whole empty stride, so distant clouds never show slices
     for (int i = 0; i < CLOUD_STEPS; i++) {
-      if (t > t1 || T < 0.02) break; st = 45.0 + (t - t0 * 0.55) * 0.036 + t0 * 0.004;
+      if (t > t1 || T < 0.02) break; st = 45.0 + ((t - t0 * 0.55) * 0.036 + t0 * 0.004) * gk;
       float h = uH + mu * t + a2 * t * t; vec3 p = uMod + rb * t, d = normalize(uDirC * uR + rb * t); p.x += uTime * 6.0; float cov = volCover(d, p, uWeather, uShift);
       float den = volShape(p, h, cov, t < 24000.0);
       if (den > 0.004 && gap > 0.5 && t - t0 > st * 1.7) { t -= st * (0.55 + 0.9 * jit); gap = 0.0; continue; }      // back up and enter the cloud gently

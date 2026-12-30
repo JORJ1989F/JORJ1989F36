@@ -34,6 +34,23 @@ if GAME and os.path.exists(D + '/reported/reported.json'):      # one hundred cr
         raw = open(f, 'rb').read()
         if WEB: open(f'{root}/dist/web/voice/{i + 1:03d}.mp3', 'wb').write(raw); assets['voices'].append(f'voice/{i + 1:03d}.mp3')
         else: assets['voices'].append('data:audio/mpeg;base64,' + base64.b64encode(raw).decode())
+if GAME and os.path.isdir(D + '/watch/still'):      # one picture of every video, shown while it is introduced
+    if WEB: os.makedirs(root + '/dist/web/still', exist_ok=True)
+    def still(i):
+        f = f'{D}/watch/still/{i + 1:03d}.webp'
+        if not os.path.exists(f): return None
+        raw = open(f, 'rb').read()
+        if WEB: open(f'{root}/dist/web/still/{i + 1:03d}.webp', 'wb').write(raw); return f'still/{i + 1:03d}.webp'
+        return 'data:image/webp;base64,' + base64.b64encode(raw).decode()
+    assets['stills'] = [still(i) for i in range(len(assets['watch']))]
+if GAME and not os.environ.get('NOMEET') and os.path.exists(D + '/talk/talk.json'):      # what every being says, and the recordings
+    assets['talk'] = json.load(open(D + '/talk/talk.json')); V = D + '/talk/voice'; ks = sorted(f[:-4] for f in os.listdir(V) if f.endswith('.mp3')) if os.path.isdir(V) else []
+    if WEB:
+        os.makedirs(root + '/dist/web/talk', exist_ok=True)
+        for k in ks: open(f'{root}/dist/web/talk/{k}.mp3', 'wb').write(open(f'{V}/{k}.mp3', 'rb').read())
+        assets['talkVoices'] = {'web': ks}
+    else:
+        S = V + '-small'; assets['talkVoices'] = {'data': {k: base64.b64encode(open(f'{S if os.path.exists(f"{S}/{k}.mp3") else V}/{k}.mp3', 'rb').read()).decode() for k in ks}}
 if GAME and os.path.exists(D + '/sites/heights.json'):      # measured ground for the named places, loaded one at a time
     if WEB: os.makedirs(root + '/dist/web/sites', exist_ok=True)
     def cut(n):
@@ -44,7 +61,7 @@ if GAME and os.path.exists(D + '/sites/heights.json'):      # measured ground fo
 open(root + f'/{APP}/assets.gen.js', 'w').write('export const ASSETS = ' + json.dumps(assets, separators=(',', ':')) + ';\n')
 w = subprocess.run(['npx', 'esbuild', 'src/planet/worker.js', '--bundle', '--format=iife', '--minify', '--target=es2022', '--log-level=warning'], cwd=root, check=True, capture_output=True, text=True).stdout
 open(root + f'/{APP}/worker.gen.js', 'w').write('export const TERRAIN_WORKER = ' + json.dumps(w) + ';\n')
-subprocess.run(['npx', 'esbuild', f'{APP}/main.js', '--bundle', '--format=esm', '--minify', '--target=es2022', f'--outfile={APP}/bundle.js', '--log-level=warning'], cwd=root, check=True)
+subprocess.run(['npx', 'esbuild', f'{APP}/main.js', '--bundle', '--format=esm', *([] if os.environ.get('NOMIN') else ['--minify']), '--target=es2022', f'--outfile={APP}/bundle.js', '--log-level=warning'], cwd=root, check=True)
 if WEB:
     import shutil, hashlib
     b = open(root + f'/{APP}/bundle.js', 'rb').read(); tag = hashlib.sha1(b).hexdigest()[:10]; open(root + '/dist/web/game.js', 'wb').write(b)

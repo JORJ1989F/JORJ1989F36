@@ -132,12 +132,12 @@ export class Director {
     S.sky = sky; S.gain = gain; S.nearest = nearest; S.altitude = nearAlt; S.day = sky.day;
     const pxs = clamp(pipeline.height / 1080, 0.75, 2.6);
     const inMW = world.galaxy === world.universe.milkyWay;
-    this.stars.group.visible = inMW; if (inMW) this.stars.update(world.solPc(camLocal, this._pc), gain, pxs);
+    this.stars.group.visible = inMW; if (inMW) this.stars.update(world.solPc(camLocal, this._pc), gain * Math.max(this.skyDim ?? 1, 0.3), pxs);
     this.dots.material.uniforms.uGain.value = gain; this.dots.material.uniforms.uPx.value = pxs;
-    this.sector.update(world.universe, world.galaxy, world.galaxyPos(camLocal, this._g), gain, pxs, SECTOR, 2);
+    this.sector.update(world.universe, world.galaxy, world.galaxyPos(camLocal, this._g), gain * (this.skyDim ?? 1), pxs, SECTOR, 2);
     // inside the Sun's neighbourhood the band is the real photograph; farther out the galaxy model takes over
-    const solLy = inMW ? this._pc.length() * 3.2616 : Infinity, photo = this.pano ? clamp(1 - (solLy - 250) / 1200, 0, 1) : 0; if (this.pano) this.pano.update(photo * gain * 0.62);
-    this.galaxies.homeFade = 1 - photo; this.galaxies.update(world.universePos(camLocal, this._g), ppr, gain * 0.9, world.galaxy, cam);
+    const solLy = inMW ? this._pc.length() * 3.2616 : Infinity, photo = this.pano ? clamp(1 - (solLy - 250) / 1200, 0, 1) : 0; if (this.pano) this.pano.update(photo * gain * 0.62 * (this.skyDim ?? 1));
+    this.galaxies.homeFade = 1 - photo; this.galaxies.update(world.universePos(camLocal, this._g), ppr, gain * 0.9 * (this.skyDim ?? 1), world.galaxy, cam);
     if (!this.marks) this.marks = new Landmarks(this.scene);
     this.placeSun = 1; if (nearest && S.body && nearest.uniforms && nearAlt < nearest.radius * 0.3) { this._pv = this._pv || new Vector3(); this._pc2 = (this._pc2 || new Vector3()).copy(camLocal).sub(S.body.pos).applyQuaternion(this._iq.copy(S.body.quat).invert()); this._place(nearest, S.body, this._pc2, S.sunDir); this.marks.update(S.underwater ? null : this.place, nearest.surface, nearest.root.position, S.body.quat, this._pc2, S.sunDir, sky.horizon || [0.5, 0.6, 0.7], !nearest.def.atmosphere, true); } else { this.place = null; this.marks.update(null); }
     {      // the eye (or camera) opens up for dim ground and low sun, and closes down for snow and salt
