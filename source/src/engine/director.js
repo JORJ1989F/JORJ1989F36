@@ -169,7 +169,7 @@ export class Director {
       us.uShadowMap.value = this.sun.shadow.map.texture; us.uShadowMatrix.value = this.sun.shadow.matrix; us.uShadow.value.set(0.86 * (1 - clamp((dist / R - 90) / 70, 0, 1)), 1 / 1024, pen);
     }
     // rocks and plants near the ground
-    if (nearest && S.body && nearAlt < 900 && !S.underwater) { const d = nearest.def, inv = this._iq.copy(S.body.quat).invert(); this._cb.copy(camLocal).sub(S.body.pos).applyQuaternion(inv); if (!this.marks) this.marks = new Landmarks(this.scene); this.scatter.update(S.body, nearest.surface, this._cb, nearest.root.position, S.body.quat, nearAlt, (v) => this.groundColor(d, v, this._gc2), d.id === 'earth' || !!d.surface.life, nearest.settled); } else this.scatter.root.visible = false;
+    if (nearest && S.body && nearAlt < 900 && !S.underwater) { const d = nearest.def, inv = this._iq.copy(S.body.quat).invert(); this._cb.copy(camLocal).sub(S.body.pos).applyQuaternion(inv); if (!this.marks) this.marks = new Landmarks(this.scene); this.scatter.update(S.body, nearest.surface, this._cb, nearest.root.position, S.body.quat, nearAlt, (v) => this.groundColor(d, v, this._gc2), d.id === 'earth' || !!d.surface.life, nearest.settled || nearest.footReady === true); } else this.scatter.root.visible = false;
     // surroundings for reflections
     let ground = [0.004, 0.004, 0.005], dip = 0;
     if (nearest && S.body) {
