@@ -247,7 +247,12 @@ float cloudAt(vec2 uv, float near) {
   float sheet = smoothstep(0.10, 0.98, c * 1.06 + (n - 0.47) * (0.45 + 0.75 * c));                                     // weather systems with soft, torn edges
   float puffs = smoothstep(0.50, 0.70, n2 * 0.6 + n3 * 0.4 + (n0 - 0.5) * 0.35 + c * 0.18) * smoothstep(0.02, 0.16, c + (n1 - 0.45) * 0.3) * near;      // fields of small fair-weather clouds
   float low = max(sheet, puffs * 0.75);
-  if (uVol.x > 0.01) { vec2 k = q * vec2(1.0, 3.2) + (texture2D(uNoise, q * 11.0).gb - 0.5) * 0.0022; float a = texture2D(uNoise, k * vec2(90.0, 260.0)).r * 0.6 + texture2D(uNoise, k * vec2(230.0, 700.0) + 0.2).r * 0.4, b = texture2D(uNoise, k * vec2(520.0, 1300.0) + 0.4).a, big = texture2D(uNoise, q * 47.0 + 0.6).r; float ice = smoothstep(0.46, 0.86, big * 0.62 + a * 0.36 + b * 0.16 + (c - 0.3) * 0.25) * (0.35 + 0.65 * smoothstep(0.35, 0.65, a * 0.6 + b * 0.4)); low = mix(low, ice * 0.11, uVol.x); }
+  if (uVol.x > 0.01) {      // high ice cloud: soft patches that fray into fibres, lying two ways, with wide clear gaps between
+    vec2 wp = (texture2D(uNoise, q * 130.0).gb - 0.5) * 0.00010 + (texture2D(uNoise, q * 17.0).gb - 0.5) * 0.0045, k = q + wp, k2 = vec2(k.x * 0.80 - k.y * 0.60, k.x * 0.60 + k.y * 0.80);
+    float fa = texture2D(uNoise, k * vec2(170.0, 1250.0)).r * 0.66 + texture2D(uNoise, k * vec2(420.0, 2900.0) + 0.37).a * 0.34, fb = texture2D(uNoise, k2 * vec2(190.0, 1100.0) + 0.21).a * 0.66 + texture2D(uNoise, k2 * vec2(460.0, 2600.0) + 0.5).r * 0.34;
+    float way = smoothstep(0.42, 0.58, texture2D(uNoise, q * 9.0 + 0.7).b), fib = mix(fa, fb, way), big = texture2D(uNoise, q * 47.0 + 0.6).r, mid = texture2D(uNoise, k * 260.0 + 0.13).r, fine = texture2D(uNoise, k * 1500.0).a;
+    float body = big * 0.58 + mid * 0.30 + (c - 0.3) * 0.22, ice = smoothstep(0.42, 0.74, body + (fib - 0.5) * 0.20) * (0.22 + 0.78 * smoothstep(0.26, 0.76, fib * 0.85 + fine * 0.15)) * smoothstep(0.36, 0.54, body + 0.06);
+    low = mix(low, ice * 0.21, uVol.x); }
   return low;
 }
 void main() {
