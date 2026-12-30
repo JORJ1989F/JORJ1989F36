@@ -231,7 +231,9 @@ export function buildHull(spec) {
   const build = BUILDERS[spec.shape] || BUILDERS.sphere, material = mat(spec.finish), body = build(spec, material), object = new Group(); object.name = spec.id || spec.shape; object.add(body);
   object.updateWorldMatrix(true, true);
   const box = new Box3(); body.traverse((o) => { if (o.isMesh && !o.userData.fx) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); const m = o.material; if (!m.transparent && !m.isMeshBasicMaterial && !m.isShaderMaterial) { o.castShadow = true; o.receiveShadow = true; } } });
-  const radius = box.isEmpty() ? 0.5 : Math.max(box.max.length(), box.min.length()), field = box.isEmpty() || spec.shape === 'none' ? null : buildField(box, spec.fieldColor || 0x8fd8ff); if (field) { field.visible = false; object.add(field); }
+  const radius = box.isEmpty() ? 0.5 : Math.max(box.max.length(), box.min.length()), solid = ['glow-sphere', 'none', 'spot'].includes(spec.shape) || box.isEmpty();
+  if (solid) { const pm = new MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true }), p = new Mesh(new SphereGeometry(radius * 0.8, 20, 14), pm); p.renderOrder = 60; p.userData.fx = true; object.add(p); }      // a light has a place in space too: clouds behind it must not be drawn over it
+  const field = box.isEmpty() || spec.shape === 'none' ? null : buildField(box, spec.fieldColor || 0x8fd8ff); if (field) { field.visible = false; object.add(field); }
   const originals = new Map(); let t = 0, flow = 0, thermal = false;
   return {
     object, body, radius, spec, box,

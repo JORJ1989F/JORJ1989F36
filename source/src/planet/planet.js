@@ -247,7 +247,7 @@ float cloudAt(vec2 uv, float near) {
   float sheet = smoothstep(0.10, 0.98, c * 1.06 + (n - 0.47) * (0.45 + 0.75 * c));                                     // weather systems with soft, torn edges
   float puffs = smoothstep(0.50, 0.70, n2 * 0.6 + n3 * 0.4 + (n0 - 0.5) * 0.35 + c * 0.18) * smoothstep(0.02, 0.16, c + (n1 - 0.45) * 0.3) * near;      // fields of small fair-weather clouds
   float low = max(sheet, puffs * 0.75);
-  if (uVol.x > 0.01) { vec2 k = q * vec2(1.0, 3.2) + (texture2D(uNoise, q * 11.0).gb - 0.5) * 0.0022; float a = texture2D(uNoise, k * vec2(90.0, 260.0)).r * 0.6 + texture2D(uNoise, k * vec2(230.0, 700.0) + 0.2).r * 0.4, b = texture2D(uNoise, k * vec2(520.0, 1300.0) + 0.4).a, big = texture2D(uNoise, q * 47.0 + 0.6).r; float ice = smoothstep(0.46, 0.86, big * 0.62 + a * 0.36 + b * 0.16 + (c - 0.3) * 0.25) * (0.35 + 0.65 * smoothstep(0.35, 0.65, a * 0.6 + b * 0.4)); low = mix(low, ice * 0.30, uVol.x); }
+  if (uVol.x > 0.01) { vec2 k = q * vec2(1.0, 3.2) + (texture2D(uNoise, q * 11.0).gb - 0.5) * 0.0022; float a = texture2D(uNoise, k * vec2(90.0, 260.0)).r * 0.6 + texture2D(uNoise, k * vec2(230.0, 700.0) + 0.2).r * 0.4, b = texture2D(uNoise, k * vec2(520.0, 1300.0) + 0.4).a, big = texture2D(uNoise, q * 47.0 + 0.6).r; float ice = smoothstep(0.46, 0.86, big * 0.62 + a * 0.36 + b * 0.16 + (c - 0.3) * 0.25) * (0.35 + 0.65 * smoothstep(0.35, 0.65, a * 0.6 + b * 0.4)); low = mix(low, ice * 0.11, uVol.x); }
   return low;
 }
 void main() {

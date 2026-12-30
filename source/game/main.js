@@ -9,7 +9,6 @@ import { Universe } from '../src/universe/procgen.js';
 import { World, StarCatalog } from '../src/universe/world.js';
 import { Pipeline, QUALITY, RESOLUTIONS } from '../src/render/pipeline.js';
 import { SITES, siteStart } from '../src/places/sites.js';
-import { Film } from './film.js';
 import { RingRun } from '../src/places/rings.js';
 import { Place } from '../src/planet/ground.js';
 import { loadMaps } from '../src/render/assets.js';
@@ -114,10 +113,12 @@ async function main() {
 
   // ---------------------------------------------------------------- places
   function toSol() { if (world.galaxy !== universe.milkyWay || !world.system || !world.system.starRecord.isSol) { world.galaxy = universe.milkyWay; world.anchor.copy(universe.solG); world.enterSystem(world.sol, new Vector3()); } }
+  // hour: angle of the sun from noon (+ morning, - afternoon), or { el, side }: the height of the sun above the horizon in degrees, near an equinox
   function atBody(bodyId, lat, lon, alt, heading = 0.6, hour = 0.55) {
-    toSol(); world.system.update(world.time);
+    toSol(); world.system.update(world.time); const el = hour && hour.el !== undefined ? hour : null; if (el) hour = el.side * 1.6;
     if (set.noon && (bodyId === 'earth' || bodyId === 'mars') && Math.abs(lat) > 12) {      // the time of year with the best light for this side of the Equator
-      const t0 = world.time, e = world.system.get(bodyId), mon = bodyId === 'mars' ? 57.25 : 30.44; let best = -9, bt = t0; for (let k = -6; k < 6; k++) { world.time = t0 + k * mon * 86400; world.system.update(world.time); const c = world.system.star.pos.clone().sub(e.pos).normalize(), v = c.dot(new Vector3(0, 1, 0).applyQuaternion(e.quat)) * Math.sign(lat) - Math.abs(k) * 0.004; const q = Math.min(v, 0.30); if (q > best) { best = q; bt = world.time; } } world.time = bt; world.system.update(world.time); }
+      const t0 = world.time, e = world.system.get(bodyId), mon = bodyId === 'mars' ? 57.25 : 30.44; let best = -9, bt = t0; for (let k = -6; k < 6; k++) { world.time = t0 + k * mon * 86400; world.system.update(world.time); const c = world.system.star.pos.clone().sub(e.pos).normalize(), v = c.dot(new Vector3(0, 1, 0).applyQuaternion(e.quat)) * Math.sign(lat) - Math.abs(k) * 0.004; const q = el ? -Math.abs(v) : Math.min(v, 0.30); if (q > best) { best = q; bt = world.time; } } world.time = bt; world.system.update(world.time); }
+    if (el) { const b0 = world.system.get(bodyId), sd = world.system.star.pos.clone().sub(b0.pos).normalize().dot(new Vector3(0, 1, 0).applyQuaternion(b0.quat)), cd = Math.sqrt(1 - sd * sd); hour = el.side * Math.acos(clamp((Math.sin(el.el * DEG) - Math.sin(lat * DEG) * sd) / (Math.cos(lat * DEG) * cd), -1, 1)); }
     if (set.noon) { const b0 = world.system.get(bodyId), rate = (b0.def.rot ? b0.def.rot.Wrate : 360) * DEG / 86400, pole = new Vector3(0, 1, 0).applyQuaternion(b0.quat);
       for (let i = 0; i < 3; i++) { const a = latLonToDir(lat, lon).applyQuaternion(b0.quat), c = world.system.star.pos.clone().sub(b0.pos).normalize(); a.addScaledVector(pole, -a.dot(pole)).normalize(); c.addScaledVector(pole, -c.dot(pole)).normalize();
         world.time += (Math.atan2(new Vector3().crossVectors(a, c).dot(pole), a.dot(c)) - hour) / rate; world.system.update(world.time); } }
@@ -367,7 +368,6 @@ async function main() {
   window.__game.lookAt = (id) => { const b = world.system && world.system.get(id); if (b) { fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), b.pos.clone().sub(fm.pos).normalize()); rig.setMode('cockpit'); rig.yaw = 0; rig.pitch = 0.18; } };
   window.__game.at = (body, lat, lon, alt, heading = 0.6, hour = 0.55, craft = save.craft) => startMission({ kind: 'free', id: 'free', name: '', brief: '', go: () => atBody(body, lat, lon, alt, heading, hour), drive: 'origin', craft });
   window.__game.foot = toggleFoot; window.__game.fx = fx; window.__game.sound = sound; window.__game.fm = () => fm; window.__game.figure = () => figure; window.__game.rig = rig; window.__game.setCam = setCam; window.__game.keys = (on) => { showKeys = on; };
-  const film = new Film({ world, env, director, rig, save, placeOf, flyTo, startMission, atBody, fm: () => fm, hull: () => hull, members: () => members, formation: () => formation }); window.__game.film = film; window.__game.frame = frame; window.__game.sightings = sight; window.__game.fx = fx;
   window.__game.director = director; window.__game.pad = pad; window.__game.show = show; window.__game.count = { craft: craftCat.list.length, sight: sight.length, aliens: aliens.length };
   // Sharpness adapts to the machine: more pixels while it keeps up, fewer before it stutters, then lighter effects as a last step.
   function adapt() {
@@ -381,7 +381,7 @@ async function main() {
   }
   let greyed = false, greyBase = [1, 0, 1];
   function frame(now) {
-    if (!window.__manual) requestAnimationFrame(frame); if (lost || window.__freeze) return;
+    requestAnimationFrame(frame); if (lost || window.__freeze) return;
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     try {
       const flying = screen === 'flight'; readPad(dt);
@@ -397,14 +397,14 @@ async function main() {
         if (input.keys.has('KeyH') && input.pressed.has('KeyH')) showKeys = !showKeys;
         if (input.mouse.down && !foot) rig.look(input.mouse.dx * 0.005, input.mouse.dy * 0.004);
         if (fm.drive !== 'origin' && input.mouse.wheel) rig.zoomBy(Math.pow(1.15, input.mouse.wheel)); if (input.keys.has('BracketLeft')) rig.zoomBy(1 - dt); if (input.keys.has('BracketRight')) rig.zoomBy(1 + dt);
-        if (film.on) { world.update(dt, fm.pos); film.move(dt); } else if (foot) { world.update(dt, fm.pos); walk(dt); tickMission(dt); } else {
+        if (foot) { world.update(dt, fm.pos); walk(dt); tickMission(dt); } else {
         const ctl = readControls(input, schemeFor(fm.spec, fm.drive), ctlState, dt); for (const h of hold) { const [k, v] = h.split(':'); ctl[k] = +v; }
         world.update(dt, fm.pos); fm.step(dt, ctl, env); if (formation) formation.update(dt, fm, 1); tickMission(dt); }
       } else if (screen === 'paused') { /* frozen */ } else { void idle; if (screen === 'pilot' || screen === 'craft') rig.yaw += dt * 0.25; else if (screen === 'title') { tq.setFromAxisAngle(up.set(0, 1, 0), dt * 0.004); fm.quat.premultiply(tq); } }
       const e = env.sample(fm.pos); up.copy(e.body && e.altitude < e.body.def.radius * 2 ? e.up : tv.set(0, 1, 0).applyQuaternion(fm.quat));
       const showFig = figure && (screen === 'pilot' || screen === 'craft');
       const menu3d = screen === 'pilot' || screen === 'craft' || screen === 'mission', title = screen === 'title';
-      if (menu3d) menuCamera(up, director.state.sunDir, dt); else if (flying && film.on && film.camera(dt)) { /* placed by the film director */ } else if (!foot) rig.update(dt, fm, hull.radius * 2, up, figure ? figure.data.body.pilot : null, e, e.body && e.altitude < e.body.def.radius * 3 ? e.body : null);
+      if (menu3d) menuCamera(up, director.state.sunDir, dt); else if (!foot) rig.update(dt, fm, hull.radius * 2, up, figure ? figure.data.body.pilot : null, e, e.body && e.altitude < e.body.def.radius * 3 ? e.body : null);
       const inCab = flying && !foot && rig.mode === 'cockpit' && !!figure; if (flying && !foot && rig.mode !== 'sensor' && rig.mode !== 'ground' && fx.shake.lengthSq() > 1e-12) rig.quat.multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), fx.shake.x)).multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), fx.shake.y));
       cam.copy(rig.pos); rel.copy(fm.pos).sub(cam); const fR = hull.radius;
       if (title) { rel.set(fR * 1.15, -fR * 0.35, -fR * 5.2).applyQuaternion(rig.quat); director.setFocus(rel, fR * 1.1); }
@@ -444,7 +444,7 @@ async function main() {
         const T = fm.telemetry, mk = $('mark');
         $('h-tl').textContent = `${formatSpeed(fm.vs.length())}${T.mach > 0.05 && T.mach < 60 ? '  M' + T.mach.toFixed(2) : ''}\nALT ${isFinite(T.clearance ?? 1 / 0) ? formatDistance(T.clearance) : '—'}\nHDG ${T.heading.toFixed(0).padStart(3, '0')}°  VS ${Math.abs(T.verticalSpeed) < 1e4 ? T.verticalSpeed.toFixed(0) + ' m/s' : '—'}\n${fm.drive === 'origin' ? 'RANGE ' + (fm.speedSetting * 100).toFixed(0) + '%  field' : 'G ' + T.g.toFixed(1) + '  FUEL ' + (fm.fuel * 100).toFixed(0) + '%'}${T.underwater ? '\nUNDER WATER' : ''}${fm.failed ? '\nFAILED: ' + fm.failed : ''}`;
         $('h-tr').textContent = `${fm.spec.name}\n${fm.drive === 'origin' ? 'Origin drive' : 'As built today'}\n${T.body || '—'} · ${world.system ? world.system.def.name : 'between stars'}\n${world.galaxy.name}\n${VIEWS[rig.mode]} · ${CAMS[camIdx][1]}\n${fps.toFixed(0)} fps`;
-        $('h-obj').innerHTML = mission ? `${esc(mission.name)}${mission.done ? (mission.failed ? ' — ended' : ' — passed') : ''}${mission.brief ? '\n<span style="color:#cbd5dd">' + esc(mission.brief) + '</span>' : ''}${mission.progress != null && !mission.done ? `<div class="bar"><i style="width:${(mission.progress * 100).toFixed(0)}%"></i></div>` : ''}` : '';
+        $('h-obj').innerHTML = mission ? `${esc(mission.name)}${mission.done ? (mission.failed ? ' — ended' : ' — passed') : ''}${mission.brief && (mission.kind !== 'free' || !mission.site || mission.time < 14) ? '\n<span style="color:#cbd5dd">' + esc(mission.brief) + '</span>' : ''}${mission.progress != null && !mission.done ? `<div class="bar"><i style="width:${(mission.progress * 100).toFixed(0)}%"></i></div>` : ''}` : '';
         $('h-bl').textContent = !showKeys ? '' : foot ? 'W/S/A/D walk  ·  Shift run  ·  Space jump  ·  Drag or arrows look  ·  B get back in  ·  Esc menu' : pad.on ? PAD_KEYS : schemeFor(fm.spec, fm.drive).legend.join('  ·  ') + '  ·  V view  ·  B get out  ·  T camera  ·  G drive  ·  K constellations  ·  Esc menu  ·  H hide';
         if (target) { const v = targetVector(target, cam, tv), dist = v.length(); v.applyQuaternion(tq.copy(rig.quat).invert()); const k = pipeline.pxPerRad * (stage.clientHeight / pipeline.height), front = v.z < 0;
           let x = (v.x / Math.max(-v.z, 1e-9 * dist)) * k, y = (-v.y / Math.max(-v.z, 1e-9 * dist)) * k; const hw = stage.clientWidth / 2 - 16, hh = stage.clientHeight / 2 - 16; if (!front) { const s = Math.hypot(v.x, v.y) || 1; x = (v.x / s) * hw * 2; y = (-v.y / s) * hh * 2; }
