@@ -8,11 +8,11 @@ import { PLAIN } from './cameras.js';
 
 const SHADER = {
   uniforms: { tDiffuse: { value: null }, uRes: { value: new Vector2(1280, 720) }, uKind: { value: 0 }, uTime: { value: 0 }, uFrame: { value: 0 }, uSeed: { value: 0 }, uGrain: { value: 1 }, uSoft: { value: 1.2 }, uFocus: { value: 0 }, uLines: { value: 600 }, uAsp: { value: 0 }, uPol: { value: 1 }, uDark: { value: 0 }, uHaze: { value: 0.15 },
-    uPan: { value: new Vector2() }, uObj: { value: new Vector4(0.5, 0.5, 0.05, 0) }, uObjV: { value: new Vector2() }, uLock: { value: new Vector4(0.5, 0.5, 0.05, 0) }, uGlitch: { value: 0 },
+    uPan: { value: new Vector2() }, uObj: { value: new Vector4(0.5, 0.5, 0.05, 0) }, uObjV: { value: new Vector2() }, uLock: { value: new Vector4(0.5, 0.5, 0.05, 0) }, uGlitch: { value: 0 }, uSunP: { value: new Vector4(0.5, 0.5, 0, 0) },
     uA: { value: new Vector4(1, 1, 0.55, 0.5) }, uB: { value: new Vector4() }, uC: { value: new Vector4() }, uD: { value: new Vector4(1, 1, 1, 0.2) }, uE: { value: new Vector4(0, 0, 0, 0) }, uAE: { value: 1 }, uT: { value: new Vector4(1, 1, 1, 0) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform vec2 uRes, uPan, uObjV; uniform vec4 uObj, uLock; uniform float uAE, uKind, uTime, uFrame, uSeed, uGrain, uSoft, uFocus, uLines, uAsp, uPol, uDark, uHaze, uGlitch; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec2 uRes, uPan, uObjV; uniform vec4 uObj, uLock, uSunP; uniform float uAE, uKind, uTime, uFrame, uSeed, uGrain, uSoft, uFocus, uLines, uAsp, uPol, uDark, uHaze, uGlitch; varying vec2 vUv;
     uniform vec4 uA, uB, uC, uD, uE, uT;      // A: color, contrast, sharpening, blocks  B: bulge, color fringes, background blur, bright streaks  C: comb lines, gray levels, no color, halo  D: noise, color noise, wide range, dark corners  E: rolling, big pixels, seam, flat Log  T: tint, lifted black
     #define uJello uE.x
     float h1(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -44,6 +44,11 @@ const SHADER = {
       if (om > 0.0) { float k = om * smoothstep(0.006, 0.035, abs(luma(co) - luma(col)) / 18.0 / max(luma(col) / 18.0, 0.05)); col = mix(col, co, k); vel = mix(uPan, uObjV, k); mv = vel; }      // only where the object really passed; the sky beside it keeps its own smear
       col /= 18.0; if (uB.y > 0.0) { vec2 c = (uv - 0.5) * dot(uv - 0.5, uv - 0.5) * 0.016 * uB.y; col.r = mix(col.r, M(uv + c).r, 0.8); col.b = mix(col.b, M(uv - c).b, 0.8); }
       if (uB.w > 0.0) { float k = 0.0; for (int i = 1; i <= 12; i++) k += min(max(luma(T(vec2(uv.x, float(i) / 13.0))) - 1.1, 0.0), 1.5); col += vec3(0.80, 0.78, 1.0) * k * 0.16 * uB.w; }      // a bright light smears down the whole chip
+      if (uKind < 3.5 && uSunP.z > 0.0) {      // the Sun in or near the picture: a veil over everything, a glow round it and ghosts on the far side of the middle
+        vec2 sp = uSunP.xy; float vis = uSunP.w > 0.5 ? 0.4 : smoothstep(1.0, 2.2, (luma(T(sp)) + luma(T(sp + vec2(0.004, 0.0))) + luma(T(sp - vec2(0.004, 0.0))) + luma(T(sp + vec2(0.0, 0.006))) + luma(T(sp - vec2(0.0, 0.006)))) * 0.2);
+        if (vis > 0.0) { vec2 sd = (uv - sp) * vec2(ar, 1.0); vec3 fl = vec3(1.0, 0.94, 0.84) * (0.13 / (1.0 + dot(sd, sd) * 36.0) + 0.022); vec2 ax = vec2(0.5) - sp;
+          if (uSunP.w < 0.5) for (int i = 0; i < 3; i++) { float fi = float(i), R = 0.03 + 0.028 * fi, gd = length((uv - (sp + ax * (1.55 + fi * 0.5))) * vec2(ar, 1.0)); fl += (i == 1 ? vec3(0.35, 0.9, 0.55) : i == 0 ? vec3(0.9, 0.6, 0.35) : vec3(0.5, 0.6, 1.0)) * smoothstep(R, R * 0.7, gd) * 0.03; }
+          col += fl * vis * uSunP.z; } }
       if (uC.w > 0.0) { float k = 0.0; for (int i = 0; i < 10; i++) { float a = float(i) * 2.39996; k += min(max(luma(T(uv + vec2(cos(a) / ar, sin(a)) * (0.006 + 0.0032 * float(i)))) - 0.85, 0.0), 1.5); } col += vec3(1.0, 0.36, 0.16) * k * 0.05 * uC.w; }
       // air between the camera and the object lifts its darks toward the sky behind it
       if (om > 0.0 && uObj.z < 0.3) { vec3 ring = vec3(0.0); float q = uObj.z * 2.1 + 0.01; for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472; ring += T(uObj.xy + vec2(cos(a) / ar, sin(a)) * q); } ring /= 6.0; vec3 lit = max(col, 0.0); float dl0 = abs(luma(col) - luma(ring)) / max(luma(ring), 0.05), ob = smoothstep(0.018, 0.07, dl0); col = mix(col, ring, uHaze * om * ob * (1.0 - smoothstep(0.55, 1.2, luma(lit) - luma(ring)))); float dl = luma(col) - luma(ring); col = max(ring + (col - ring) * (1.0 + 1.7 * exp(-abs(dl) * 6.0) * om * ob), 0.0); }      // the eye and the lab both pull a faint thing out of the sky
