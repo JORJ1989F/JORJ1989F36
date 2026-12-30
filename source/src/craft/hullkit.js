@@ -276,3 +276,7 @@ export async function loadHullModel(loader, url, lengthM) {
   object.scale.setScalar(k); return { object, radius: (lengthM / 2) * 1.1, animate() {}, setThermal() {}, dispose() { object.removeFromParent(); } };
 }
 export { hash32, PlaneGeometry };
+
+/** The parts other shape files build with, and the way they add their shapes. */
+export const KIT = { add, addHalo, lathe, smooth, P, emissive, halo, blinker, wingGeometry, fuselage, plume, mat, glowTexture };
+export const addShape = (name, fn) => { BUILDERS[name] = fn; };

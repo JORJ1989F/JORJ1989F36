@@ -26,6 +26,8 @@ import { ViewRig, VIEWS } from '../src/flight/views.js';
 import { Input, schemeFor, readControls } from '../src/input/controls.js';
 import { CraftCatalog, MPH, FT } from '../src/craft/catalog.js';
 import { buildHull } from '../src/craft/hullkit.js';
+import '../src/craft/reported.js';
+import { createTheater } from './theater.js';
 import { buildAlien } from '../src/alien/alienkit.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), canvas = $('view'), ui = $('ui'), hud = $('hud'), msg = $('msg'), Q = new URLSearchParams(location.search);
@@ -61,7 +63,7 @@ async function main() {
   { const gl = pipeline.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), soft = /swiftshader|llvmpipe|software|basic render/i.test(gpu); window.__gpu = gpu; setGroundSharpness(Q.has('aniso') ? +Q.get('aniso') : soft ? 2 : Math.min(8, pipeline.renderer.capabilities.getMaxAnisotropy())); setGroundImages({ color: images.ground_color, normal: images.ground_normal }, { size: set.quality === 'low' ? 512 : 1024, anisotropy: Q.has('aniso') ? +Q.get('aniso') : soft ? 1 : 8 }); }
   const director = new Director({ pipeline, world, textures, heightMaps, crew: new BuildCrew(TERRAIN_WORKER, heightMaps, clamp((navigator.hardwareConcurrency || 4) - 2, 1, 4)) }), env = new Environment(world, director.surfaceFor);
   const craftCat = new CraftCatalog(ASSETS.craft), input = new Input(window); input.attachPointer(canvas);
-  const rig = new ViewRig(), ctlState = {}, sight = [...ASSETS.sightings.official, ...ASSETS.sightings.other], aliens = ASSETS.aliens;
+  const rig = new ViewRig(), ctlState = {}, sight = [...ASSETS.sightings.official, ...ASSETS.sightings.other, ...(ASSETS.sightings.cases || [])], aliens = ASSETS.aliens;
   let fm, hull, members = [], formation = null, figure = null, lost = false, screen = 'title', mission = null, showKeys = true, target = null, camIdx = 0, toastT = 0;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; msg.textContent = 'The graphics card reset. Reloading…'; });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
@@ -115,12 +117,12 @@ async function main() {
   // ---------------------------------------------------------------- places
   function toSol() { if (world.galaxy !== universe.milkyWay || !world.system || !world.system.starRecord.isSol) { world.galaxy = universe.milkyWay; world.anchor.copy(universe.solG); world.enterSystem(world.sol, new Vector3()); } }
   // hour: angle of the sun from noon (+ morning, - afternoon), or { el, side }: the height of the sun above the horizon in degrees, near an equinox
-  function atBody(bodyId, lat, lon, alt, heading = 0.6, hour = 0.55) {
+  function atBody(bodyId, lat, lon, alt, heading = 0.6, hour = 0.55, force = false) { const day = set.noon || force;
     toSol(); world.system.update(world.time); const el = hour && hour.el !== undefined ? hour : null; if (el) hour = el.side * 1.6;
-    if (set.noon && (bodyId === 'earth' || bodyId === 'mars') && Math.abs(lat) > 12) {      // the time of year with the best light for this side of the Equator
+    if (day && (bodyId === 'earth' || bodyId === 'mars') && Math.abs(lat) > 12) {      // the time of year with the best light for this side of the Equator
       const t0 = world.time, e = world.system.get(bodyId), mon = bodyId === 'mars' ? 57.25 : 30.44; let best = -9, bt = t0; for (let k = -6; k < 6; k++) { world.time = t0 + k * mon * 86400; world.system.update(world.time); const c = world.system.star.pos.clone().sub(e.pos).normalize(), v = c.dot(new Vector3(0, 1, 0).applyQuaternion(e.quat)) * Math.sign(lat) - Math.abs(k) * 0.004; const q = el ? -Math.abs(v) : Math.min(v, 0.30); if (q > best) { best = q; bt = world.time; } } world.time = bt; world.system.update(world.time); }
     if (el) { const b0 = world.system.get(bodyId), sd = world.system.star.pos.clone().sub(b0.pos).normalize().dot(new Vector3(0, 1, 0).applyQuaternion(b0.quat)), cd = Math.sqrt(1 - sd * sd); hour = el.side * Math.acos(clamp((Math.sin(el.el * DEG) - Math.sin(lat * DEG) * sd) / (Math.cos(lat * DEG) * cd), -1, 1)); }
-    if (set.noon) { const b0 = world.system.get(bodyId), rate = (b0.def.rot ? b0.def.rot.Wrate : 360) * DEG / 86400, pole = new Vector3(0, 1, 0).applyQuaternion(b0.quat);
+    if (day) { const b0 = world.system.get(bodyId), rate = (b0.def.rot ? b0.def.rot.Wrate : 360) * DEG / 86400, pole = new Vector3(0, 1, 0).applyQuaternion(b0.quat);
       for (let i = 0; i < 3; i++) { const a = latLonToDir(lat, lon).applyQuaternion(b0.quat), c = world.system.star.pos.clone().sub(b0.pos).normalize(); a.addScaledVector(pole, -a.dot(pole)).normalize(); c.addScaledVector(pole, -c.dot(pole)).normalize();
         world.time += (Math.atan2(new Vector3().crossVectors(a, c).dot(pole), a.dot(c)) - hour) / rate; world.system.update(world.time); } }
     const b = world.system.get(bodyId), d = latLonToDir(lat, lon), surf = director.surfaceFor(b.def), ground = Math.max(surf.height(d.x, d.y, d.z, 1), surf.hasOcean ? surf.seaLevel : -1e9);
@@ -229,6 +231,7 @@ async function main() {
   let pickPlace = SITES[0].id, placeGroup = '';
   const placeCard = (s) => { const bod = { earth: 'Earth', moon: 'The Moon', mars: 'Mars' }[s.body], ll = `${Math.abs(s.lat).toFixed(3)}° ${s.lat < 0 ? 'S' : 'N'}, ${Math.abs(s.lon).toFixed(3)}° ${s.lon < 0 ? 'W' : 'E'}`, best = Object.entries(save.medals).filter(([k]) => k.startsWith(s.id + ':')).sort((a, b) => a[1].t - b[1].t)[0], hi = (ASSETS.sites || {})[s.id];
     return `<div class="info"><h3>${esc(s.name)}</h3><span class="tag">${bod}</span><span class="tag">${esc(s.region)}</span>${save.places[s.id] ? '<span class="tag">Found</span>' : ''}<p style="margin:5px 0">${esc(s.fact)}</p><dl><dt>Position</dt><dd>${ll}</dd>${hi && hi.top != null ? `<dt>Highest ground near it</dt><dd>${Math.round(hi.top).toLocaleString()} m (${Math.round(hi.top / FT).toLocaleString()} ft)</dd>` : ''}<dt>Ground</dt><dd>${s.body === 'earth' ? 'Measured elevation, about 90 m grid' : s.body === 'moon' ? 'NASA LRO laser altimeter, about 470 m grid' : 'NASA MOLA laser altimeter, about 460 m grid'}</dd>${best ? `<dt>Best ring race</dt><dd>${best[1].t} s${best[1].m ? ' · ' + best[1].m : ''}</dd>` : ''}</dl><p style="margin:6px 0 0;color:var(--dim)">Fly close to the landmark to log it as found. A ring race is a timed course around it.</p></div>`; };
+  let craftSet = 'all', craftFind = ''; const caseIdx = new Map(sight.filter((s) => s.case).map((s) => [s.craftId, s])), caseOf = (id) => caseIdx.get(id);
   let pickFam = '', pickQ = '', missionTab = 'tests', sightType = '';
   const showcase = (what) => {             // menus keep the engine running behind them
     if (what === 'title') { atBody('earth', 24, 12, 1.15e7, 0.6, 1.15); const e = world.system.get('earth'), to = e.pos.clone().sub(fm.pos).normalize(), side = new Vector3().crossVectors(to, new Vector3(0, 1, 0)).normalize(); fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), to.addScaledVector(side, -0.40).addScaledVector(new Vector3(0, 1, 0), 0.10).normalize()); rig.setMode('cockpit'); rig.yaw = 0; rig.pitch = 0.18; }
@@ -241,16 +244,17 @@ async function main() {
     mv.copy(sun).addScaledVector(up, -sun.dot(up)).normalize().applyAxisAngle(up, menuYaw + Math.sin(menuT * 0.16) * 0.16);
     const e = env.sample(fm.pos), ground = -(e.clearance ?? 0); let dist, lift;
     if (pilot) { mt.copy(fm.pos).addScaledVector(up, ground + H * 0.5); dist = (Math.max(H, figure.spanM ? figure.spanM * 0.62 : 0) * 1.2) / 2 / tn; lift = 0.03; }
-    else { const R = fm.spec.flightClass === 'rocket' ? hull.spec.size.length * 0.5 : hull.radius; mt.copy(fm.pos).addScaledVector(up, fm.spec.flightClass === 'rocket' ? 0 : ground * 0.12); dist = (R * 1.12) / tn / Math.min(1, asp * 0.42); lift = 0.13; }
+    else { const R = fm.spec.flightClass === 'rocket' ? hull.spec.size.length * 0.5 : hull.radius; mt.copy(fm.pos).addScaledVector(up, fm.spec.flightClass === 'rocket' ? 0 : ground * 0.12); dist = (R * 1.12) / tn / Math.min(1, asp * 0.42); const bx = hull.box, wide = bx.isEmpty() ? 1 : (bx.max.y - bx.min.y) / Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z, 0.01); lift = wide < 0.3 ? 0.27 : 0.13; }
     rig.pos.copy(mt).addScaledVector(mv, dist).addScaledVector(up, dist * lift); rig.quat.setFromRotationMatrix(mm.lookAt(rig.pos, mt, up)); rig.fov = fov;
   }
   function show(name) {
     screen = name; input.pressed.clear(); const inFlight = name === 'flight'; ui.className = inFlight ? '' : 'on' + (name === 'title' ? ' title' : ''); hud.className = inFlight ? 'on' : ''; if (inFlight) { ui.innerHTML = ''; canvas.focus(); return; }
     const pilot = aliens.find((a) => a.id === save.pilot), spec = craftCat.get(save.craft) || craftCat.list[0];
+    if (name === 'watch') { ui.className = ''; ui.innerHTML = ''; canvas.focus(); return; } if (name === 'theater') { setFigure(null); return theater.list(); }
     if (name === 'title') { setCam(0); setFigure(null); showcase('title'); const v = Object.keys(save.voyages).length, b = Object.keys(save.best).length;
-      ui.innerHTML = `<h1>Unidentified<small>Test Flight</small></h1><p>Choose one of 500 reported beings, fly all 18 kinds of object from the released videos, recreate 285 sightings where they happened, explore 100 real places on Earth, the Moon and Mars, then leave for any galaxy.</p>
-        <div class="menu"><button class="primary" data-go="${pilot ? 'craft' : 'pilot'}">${pilot ? 'Continue as ' + esc(pilot.name) : 'Start'}</button><button data-go="pilot">Choose pilot</button><button data-go="settings">Settings</button><button data-go="codex">Sources and notes</button></div>
-        <p style="font-size:11px;margin-top:12px">${b} tests passed · ${Object.keys(save.places || {}).length} of ${SITES.length} places found · ${v} of ${VOYAGES.length} voyages logged · ${Object.keys(save.flown).length} of 18 craft flown</p><p style="font-size:10px;margin:2px 0 0;opacity:.75">Produced by Jack Orville Rose Jr 2026</p>`; return; }
+      ui.innerHTML = `<h1>Unidentified<small>Test Flight</small></h1><p>Choose one of 500 reported beings, fly ${craftCat.list.length} craft drawn from released videos and famous reports, watch or recreate ${sight.length} sightings where they happened, explore 100 real places on Earth, the Moon and Mars, then leave for any galaxy.</p>
+        <div class="menu"><button class="primary" data-go="${pilot ? 'craft' : 'pilot'}">${pilot ? 'Continue as ' + esc(pilot.name) : 'Start'}</button><button data-go="theater">Just watch the sightings</button><button data-go="pilot">Choose pilot</button><button data-go="settings">Settings</button><button data-go="codex">Sources and notes</button></div>
+        <p style="font-size:11px;margin-top:12px">${b} tests passed · ${Object.keys(save.places || {}).length} of ${SITES.length} places found · ${v} of ${VOYAGES.length} voyages logged · ${Object.keys(save.flown).length} of ${craftCat.list.length} craft flown</p><p style="font-size:10px;margin:2px 0 0;opacity:.75">Produced by Jack Orville Rose Jr 2026</p>`; return; }
     if (name === 'pilot') { showcase('pilot'); hull.object.visible = false; const fams = [...new Set(aliens.map((a) => a.family))];
       const list = aliens.filter((a) => (!pickFam || a.family === pickFam) && (!pickQ || a.name.toLowerCase().includes(pickQ)));
       const cur = aliens.find((a) => a.id === (ui.dataset.pick || save.pilot)) || list[0]; if (cur && (!figure || figure.data.id !== cur.id)) setFigure(cur.id);
@@ -263,21 +267,23 @@ async function main() {
           <p style="margin:6px 0 0;color:var(--dim)">${cur.filled.length ? `Not in the account, filled from the usual ${esc(cur.family)} look: <span class="tag w">${cur.filled.map(esc).join('</span><span class="tag w">')}</span>` : 'Every modelled trait comes from the account.'}<br>Pilot limits (assumed, not reported): ${b.pilot.gTolerance} g, ${b.pilot.vision} eyesight.</p></div>` : ''}</div></div>`;
       const sel = ui.querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' }); return; }
     if (name === 'craft') { if (!fm || fm.spec.id !== flyable(spec).id) setCraft(spec.id); showcase('craft'); if (pilot && (!figure || figure.data.id !== pilot.id)) setFigure(pilot.id);
-      const t = spec.sheet.type, f = spec.sheet.flight, n = sight.filter((s) => s.craftId === spec.id).length;
-      ui.innerHTML = `<div class="split three"><div class="col"><h2>Choose a craft · 18</h2><div class="list">${craftCat.list.map((c) => `<button data-craft="${c.id}" class="${c.id === spec.id ? 'sel' : ''}">${esc(c.name)}<small>${save.flown[c.id] ? 'flown · ' : ''}${sight.filter((s) => s.craftId === c.id).length} videos</small></button>`).join('')}</div>
-        <div class="foot"><button class="primary" data-go="mission">Take it out</button><button data-go="pilot">Pilot</button><button data-go="title">Back</button></div></div>
-        <div class="mid"></div><div class="col facts"><div class="info"><h3>${esc(spec.name)}</h3><span class="tag">${n} videos</span><span class="tag">Possible today: ${esc(t['Possible today?'])}</span><span class="tag">${esc(t['Time to build'])}</span>
+      const t = spec.sheet.type, f = spec.sheet.flight, mine = sight.filter((s) => s.craftId === spec.id), n = mine.length, kase = spec.reported ? mine[0] : null, q0 = craftFind.toLowerCase(), L = craftCat.list.filter((c) => (craftSet === 'all' || (craftSet === 'cases') === !!c.reported) && (!q0 || (c.name + ' ' + (c.reported ? caseOf(c.id).where + ' ' + caseOf(c.id).dateSeen : '')).toLowerCase().includes(q0)));
+      const facts = kase ? `<h3>${esc(spec.name)}</h3><span class="tag">${esc(kase.dateSeen)}</span><span class="tag">${esc(kase.where)}</span><p style="margin:5px 0">${esc(kase.description)}.</p><dl>${[['Case', kase.title], ['Size', kase.dimensions], ['What it did', kase.capability], ['Seen by', kase.filmedBy], ['Finding', kase.finding], ['Source', kase.source]].filter(([, v]) => said(v)).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p style="margin:6px 0 0;color:var(--dim)">The shape follows the report. The report gives no flight figures, so the "as built today" drive borrows them from the closest of the 18 video types (${esc(spec.base)}).</p>`
+        : `<h3>${esc(spec.name)}</h3><span class="tag">${n} videos</span><span class="tag">Possible today: ${esc(t['Possible today?'])}</span><span class="tag">${esc(t['Time to build'])}</span>
           <p style="margin:5px 0">${esc(t.Description)}</p><dl>${[['Build', t['Build concept']], ['Hardest problem', t['Hardest problem']], ['Steering', f['How to steer it']], ['Cruise / top', `${esc(f['Cruise speed (mph)'])} / ${esc(f['Top speed (mph)'])} mph`], ['Turn pull', `${esc(f['Sideways pull in turns (g)'])} g`], ['Ceiling', `${esc(typeof f['Ceiling (ft)'] === 'number' ? f['Ceiling (ft)'].toLocaleString() : f['Ceiling (ft)'])} ft`], ['If steering fails', f['If steering fails']], ['Closest real craft', f['Closest real craft']], ['Official finding', t['Official finding']]].filter(([, v]) => said(v) && !/undefined/.test(v)).map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Cruise / top' || k === 'Turn pull' || k === 'Ceiling' ? v : esc(v)}</dd>`).join('')}</dl>
-          <p style="margin:6px 0 0;color:var(--dim)">Build and flight figures are the workbook's design estimates, not official findings.</p></div></div></div>`;
+          <p style="margin:6px 0 0;color:var(--dim)">Build and flight figures are the workbook's design estimates, not official findings.</p>`;
+      ui.innerHTML = `<div class="split three"><div class="col"><h2>Choose a craft · ${L.length}</h2><div class="tools"><select id="cset">${[['all', `All ${craftCat.list.length} craft`], ['videos', '18 types from the videos'], ['cases', '100 from famous reports']].map(([v, l]) => `<option value="${v}" ${v === craftSet ? 'selected' : ''}>${l}</option>`).join('')}</select><input type="search" id="cfind" placeholder="Search" value="${esc(craftFind)}"></div><div class="list">${L.map((c) => `<button data-craft="${c.id}" class="${c.id === spec.id ? 'sel' : ''}">${esc(c.name)}<small>${save.flown[c.id] ? 'flown · ' : ''}${c.reported ? esc(caseOf(c.id).where + ', ' + caseOf(c.id).year) : sight.filter((s) => s.craftId === c.id).length + ' videos'}</small></button>`).join('') || '<p style="padding:8px;color:var(--dim)">Nothing matches.</p>'}</div>
+        <div class="foot"><button class="primary" data-go="mission">Take it out</button>${kase ? `<button data-watch="${kase.id}">Watch the sighting</button>` : ''}<button data-go="pilot">Pilot</button><button data-go="title">Back</button></div></div>
+        <div class="mid"></div><div class="col facts"><div class="info">${facts}</div></div></div>`;
       const sel = ui.querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' }); return; }
     if (name === 'mission') { const cards = testCards(flyable(spec)), groups = [...new Set(SITES.map((s) => s.group))], ps = SITES.filter((s) => !placeGroup || s.group === placeGroup), cur = placeOf(pickPlace) && ps.some((s) => s.id === pickPlace) ? placeOf(pickPlace) : ps[0], found = SITES.filter((s) => save.places[s.id]).length, medalOf = (s) => { const m = Object.entries(save.medals).filter(([k, v]) => k.startsWith(s.id + ':') && v.m).map(([, v]) => v.m); return ['gold', 'silver', 'bronze'].find((x) => m.includes(x)); }, ss = sight.filter((s) => (sightType === 'all' ? true : s.craftId === spec.id));
       const body = missionTab === 'tests' ? cards.map((c) => `<button data-test="${c.id}">${esc(c.name)}${save.best[spec.id + ':' + c.id] ? ` ✓ ${save.best[spec.id + ':' + c.id]} s` : ''}<small>${esc(c.brief)}</small></button>`).join('') + (said(spec.sheet.type['First test']) ? `<p style="padding:6px 8px;color:var(--dim);font-size:11.5px">Workbook first test: ${esc(spec.sheet.type['First test'])}</p>` : '')
-        : missionTab === 'sightings' ? ss.map((s) => `<button data-sight="${s.id}">${s.official ? '●' : '○'} ${esc(s.title)}${save.best[(s.craftId) + ':' + s.id] ? ' ✓' : ''}<small>${esc(s.where)} · ${esc(s.dateSeen || s.year || 'date not stated')} · ${esc(s.filmedBy)}</small></button>`).join('')
+        : missionTab === 'sightings' ? ss.map((s) => `<button data-sight="${s.id}">${s.official ? '●' : s.case ? '◆' : '○'} ${esc(s.title)}${save.best[(s.craftId) + ':' + s.id] ? ' ✓' : ''}<small>${esc(s.where)} · ${esc(s.dateSeen || s.year || 'date not stated')} · ${esc(s.filmedBy)}</small></button>`).join('')
         : missionTab === 'voyages' ? VOYAGES.map((v) => `<button data-voy="${v.id}">${esc(v.name)}${save.voyages[v.id] != null ? ' ✓' : ''}<small>${esc(v.brief)} Origin drive, from the hangar.</small></button>`).join('')
         : missionTab === 'places' ? ps.map((s) => `<button data-place="${s.id}" class="${cur && s.id === cur.id ? 'sel' : ''}">${esc(s.name)}${save.places[s.id] ? ' ✓' : ''}${medalOf(s) ? ` <span class="medal ${medalOf(s)}"></span>` : ''}<small>${esc(s.region)}</small></button>`).join('')
         : DEST.map((d, k) => `<button data-dest="${k}">${esc(d.group)} · ${esc(d.label)}<small>${d.go ? 'Start there' : 'Start at the hangar with this as your navigation target'}</small></button>`).join('');
       ui.innerHTML = `<div class="split three"><div class="col"><h2>${esc(spec.name)}</h2><div class="tools">${[['tests', 'Test cards'], ['sightings', 'Sightings'], ['places', 'Places'], ['voyages', 'Voyages'], ['free', 'More']].map(([k, l]) => `<button data-tab="${k}" class="${k === missionTab ? 'sel' : ''}">${l}</button>`).join('')}</div>
-        ${missionTab === 'sightings' ? `<div class="tools"><select id="stype"><option value="">This craft's videos (${sight.filter((s) => s.craftId === spec.id).length})</option><option value="all" ${sightType === 'all' ? 'selected' : ''}>All 285 videos</option></select></div>` : ''}
+        ${missionTab === 'sightings' ? `<div class="tools"><select id="stype"><option value="">This craft's sightings (${sight.filter((s) => s.craftId === spec.id).length})</option><option value="all" ${sightType === 'all' ? 'selected' : ''}>All ${sight.length} sightings</option></select></div>` : ''}
         ${missionTab === 'places' ? `<div class="tools"><select id="pgroup"><option value="">All ${SITES.length} places · ${found} found</option>${groups.map((g) => `<option ${g === placeGroup ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>` : ''}
         <div class="list">${body || '<p style="padding:8px;color:var(--dim)">None for this craft.</p>'}</div><div class="foot">${missionTab === 'places' && cur ? `<button class="primary" data-fly="${cur.id}">Fly there</button><button data-race="${cur.id}">Ring race</button>` : ''}<button data-go="craft">Back</button></div></div>
         <div class="mid"></div><div class="col facts">${missionTab === 'places' && cur ? placeCard(cur) : ''}<div class="info" ${missionTab === 'places' ? 'style="display:none"' : ''}><h3>${missionTab === 'tests' ? 'Test cards' : missionTab === 'sightings' ? 'Recreate a sighting' : missionTab === 'voyages' ? 'Voyages' : 'Free flight'}</h3><p style="margin:4px 0 0">${missionTab === 'tests' ? 'Flown with the craft as the workbook says it could be built today: its real speed, turn, climb, ceiling, fuel and failure limits.' : missionTab === 'sightings' ? 'Starts where the video was filmed, with the matching craft and the camera that filmed it. Hold the reported height near the site for the length of the clip. ● official release, ○ other footage.' : missionTab === 'voyages' ? 'Flown with the origin drive: no wings, no air needed. The speed range (+ / −) stretches from walking pace to crossing between galaxies.' : 'Go anywhere. Worlds in the solar system can be started from directly; stars and galaxies are set as a navigation target to fly to.'}</p></div></div></div>`; if (missionTab === 'places') { const sel = ui.querySelector('.list .sel'); if (sel) sel.scrollIntoView({ block: 'nearest' }); } return; }
@@ -292,10 +298,12 @@ async function main() {
         <div class="row"><label>Drive outside test cards</label>${opt('s-drive', save.drive, [['origin', 'Origin drive (unexplained)'], ['asBuilt', 'As built today (workbook)']])}</div>
         ${name === 'settings' ? '<div class="foot" style="border:0;padding:8px 0 0"><button data-go="title">Back</button><button data-act="wipe">Erase progress</button></div>' : `<p style="color:var(--dim);font-size:11px;margin:8px 0 0">${esc(schemeFor(fm.spec, fm.drive).legend.join(' · '))} · V view · T camera · G drive · K constellations · H hide keys<br>Controller: ${PAD_KEYS}</p>`}</div>`; return; }
     if (name === 'codex') { ui.innerHTML = `<div class="sheet" style="width:min(720px,94%)"><h2>Sources and notes</h2>${ASSETS.notes.map((n) => `<p style="margin:0 0 6px"><b>${esc(n.item)}.</b> ${esc(n.note)}${n.link ? ` <a style="color:var(--acc)" href="${esc(n.link)}" target="_blank" rel="noopener">Open</a>` : ''}</p>`).join('')}
-      <p style="color:var(--dim)">Maps: NASA Blue Marble and LRO, Solar System Scope (CC BY 4.0; the Milky Way photograph is smoothed with added dust detail). Stars: HYG Database (CC BY-SA 4.0). Constellations: d3-celestial. Engine: three.js. Produced by Jack Orville Rose Jr.</p><div class="foot" style="border:0;padding:6px 0 0"><button data-go="title">Back</button></div></div>`; }
+      <p style="margin:0 0 6px"><b>Famous reported cases.</b> The 100 cases and their craft come from official files, newspapers and published studies; each card names its source. The shape follows the words of the report, and a size marked “Modeled” is this game’s own guess. A finding is the best-known conclusion, not a ruling.</p><p style="margin:0 0 6px"><b>Just Watch.</b> These are recreations built from the reports, not real footage. Where the real sighting was not filmed, the caption says so and the camera view is imagined.</p>
+      <p style="color:var(--dim)">Maps: NASA Blue Marble and LRO, Solar System Scope (CC BY 4.0; the Milky Way photograph is smoothed with added dust detail). Stars: HYG Database (CC BY-SA 4.0). Constellations: d3-celestial. Engine: three.js. Narrator: Kokoro voice model (Apache 2.0). Produced by Jack Orville Rose Jr.</p><div class="foot" style="border:0;padding:6px 0 0"><button data-go="title">Back</button></div></div>`; }
   }
   ui.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; sound.start(); sound.hit('click'); const d = b.dataset, spec = craftCat.get(save.craft);
+    const b = e.target.closest('button'); if (!b) return; sound.start(); sound.hit('click'); const d = b.dataset, spec = craftCat.get(save.craft); if (theater.click(d)) return;
+    if (d.watch) { theater.click({ wpick: sight.findIndex((s) => s.id === d.watch) }); return theater.start('one'); }
     if (d.go) { if (d.go === 'flight' && !mission) return show('mission'); if (d.go !== 'pilot') delete ui.dataset.pick; return show(d.go); }
     if (d.pick) { ui.dataset.pick = d.pick; return show('pilot'); }
     if (d.choose) { save.pilot = d.choose; persist(); delete ui.dataset.pick; return show('craft'); }
@@ -312,12 +320,16 @@ async function main() {
     if (d.act === 'home') return startMission({ kind: 'free', id: 'free', name: 'Hangar', brief: '', drive: save.drive, craft: spec.id });
     if (d.act === 'wipe') { save.best = {}; save.voyages = {}; save.flown = {}; save.places = {}; save.medals = {}; save.pilot = null; persist(); show('title'); }
   });
-  ui.addEventListener('change', (e) => { const t = e.target;
+  ui.addEventListener('change', (e) => { const t = e.target; if (theater.change(t)) return; if (t.id === 'cset') { craftSet = t.value; return show('craft'); }
     if (t.id === 'fam') { pickFam = t.value; delete ui.dataset.pick; return show('pilot'); } if (t.id === 'stype') { sightType = t.value; return show('mission'); } if (t.id === 'pgroup') { placeGroup = t.value; return show('mission'); }
-    if (t.id === 's-sound') { set.sound = t.value; sound.setVolume({ off: 0, quiet: 0.25, normal: 0.6, loud: 1 }[t.value]); } if (t.id === 's-size') set.size = t.value; if (t.id === 's-res') { set.res = t.value; scaleDown = 1; auto = { k: 0.667, top: 1, up: 0, down: 0 }; } if (t.id === 's-stars') { set.stars = t.value === 'true'; director.setConstellations(set.stars); } if (t.id === 's-noon') set.noon = t.value === 'true'; if (t.id === 's-drive') save.drive = t.value;
+    if (t.id === 's-sound') { set.sound = t.value; sound.setVolume({ off: 0, quiet: 0.25, normal: 0.6, loud: 1 }[t.value]); theater.volume(sound.volume); } if (t.id === 's-size') set.size = t.value; if (t.id === 's-res') { set.res = t.value; scaleDown = 1; auto = { k: 0.667, top: 1, up: 0, down: 0 }; } if (t.id === 's-stars') { set.stars = t.value === 'true'; director.setConstellations(set.stars); } if (t.id === 's-noon') set.noon = t.value === 'true'; if (t.id === 's-drive') save.drive = t.value;
     if (t.id === 's-quality') { set.quality = t.value; pipeline.setQuality(t.value); director._clear(); director._sys = null; setCam(camIdx); }
     persist(); layout(); });
-  ui.addEventListener('input', (e) => { if (e.target.id === 'q') { pickQ = e.target.value.toLowerCase(); delete ui.dataset.pick; const pos = e.target.selectionStart; show('pilot'); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
+  ui.addEventListener('input', (e) => { if (theater.type(e.target)) return; if (e.target.id === 'cfind') { craftFind = e.target.value; const p = e.target.selectionStart; show('craft'); const q = $('cfind'); q.focus(); q.setSelectionRange(p, p); return; } if (e.target.id === 'q') { pickQ = e.target.value.toLowerCase(); delete ui.dataset.pick; const pos = e.target.selectionStart; show('pilot'); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
+
+  // ---------------------------------------------------------------- just watch
+  const theater = createTheater({ ui, stage, canvas, esc, save, persist, sight, plan: ASSETS.watch, voices: ASSETS.voices, world, env, director, rig, scene: () => pipeline.scene, fm: () => fm, hull: () => hull, members: () => members, formation: () => formation, setCraft: (id) => setCraft(id, 'origin'), atBody, setCam, show, showcase, volume: () => sound.volume,
+    loadNear: async (dir) => { const q = nearSites('earth', dir, 100)[0]; if (q) await director.loadPlace(q.s, siteData(q.s.id)); }, craftName: (id) => (craftCat.get(id) || {}).name || id });
 
   // ---------------------------------------------------------------- start
   setCraft(save.craft); msg.textContent = ''; show('title');
@@ -347,7 +359,7 @@ async function main() {
     if (pad.hit.has(13)) step(1); else if (pad.hit.has(12)) step(-1);
     const cycle = (sel, d) => { sel.selectedIndex = (sel.selectedIndex + d + sel.options.length) % sel.options.length; const id = sel.id; sel.dispatchEvent(new Event('change', { bubbles: true })); const again = $(id); if (again) again.focus(); };
     if (el && el.tagName === 'SELECT' && (pad.hit.has(14) || pad.hit.has(15) || pad.hit.has(0))) return cycle(el, pad.hit.has(14) ? -1 : 1);
-    if (pad.hit.has(0)) { if (i < 0) return step(0); const key = el.dataset.pick ? ['pick', el.dataset.pick] : el.dataset.craft ? ['craft', el.dataset.craft] : el.dataset.tab ? ['tab', el.dataset.tab] : el.dataset.place ? ['place', el.dataset.place] : null; el.click(); if (key) { const again = ui.querySelector(`[data-${key[0]}="${key[1]}"]`); if (again) again.focus(); } return; }
+    if (pad.hit.has(0)) { if (i < 0) return step(0); const key = el.dataset.pick ? ['pick', el.dataset.pick] : el.dataset.craft ? ['craft', el.dataset.craft] : el.dataset.tab ? ['tab', el.dataset.tab] : el.dataset.place ? ['place', el.dataset.place] : el.dataset.wpick ? ['wpick', el.dataset.wpick] : null; el.click(); if (key) { const again = ui.querySelector(`[data-${key[0]}="${key[1]}"]`); if (again) again.focus(); } return; }
     if (pad.hit.has(1) || pad.hit.has(8)) { const back = ui.querySelector('[data-go=flight]') || [...ui.querySelectorAll('button')].find((b) => b.textContent === 'Back'); if (back) back.click(); return; }
     if (pad.hit.has(4) || pad.hit.has(5)) { const tabs = [...ui.querySelectorAll('[data-tab]')]; if (tabs.length) { const k = tabs.findIndex((t) => t.classList.contains('sel')); tabs[(k + (pad.hit.has(5) ? 1 : -1) + tabs.length) % tabs.length].click(); } }
     if (pad.hit.has(9) && screen === 'paused') show('flight');
@@ -368,7 +380,7 @@ async function main() {
     fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), g.normal.clone().multiplyScalar(-above).add(new Vector3(-out, 0, 0).applyQuaternion(g.orient)).normalize()); } }); };
   window.__game.lookAt = (id) => { const b = world.system && world.system.get(id); if (b) { fm.quat.setFromUnitVectors(new Vector3(0, 0, -1), b.pos.clone().sub(fm.pos).normalize()); rig.setMode('cockpit'); rig.yaw = 0; rig.pitch = 0.18; } };
   window.__game.at = (body, lat, lon, alt, heading = 0.6, hour = 0.55, craft = save.craft) => startMission({ kind: 'free', id: 'free', name: '', brief: '', go: () => atBody(body, lat, lon, alt, heading, hour), drive: 'origin', craft });
-  window.__game.foot = toggleFoot; window.__game.fx = fx; window.__game.sound = sound; window.__game.fm = () => fm; window.__game.figure = () => figure; window.__game.rig = rig; window.__game.setCam = setCam; window.__game.keys = (on) => { showKeys = on; };
+  window.__game.theater = theater; window.__game.frame = frame; window.__game.craftList = () => craftCat.list; window.__game.foot = toggleFoot; window.__game.fx = fx; window.__game.sound = sound; window.__game.fm = () => fm; window.__game.figure = () => figure; window.__game.rig = rig; window.__game.setCam = setCam; window.__game.keys = (on) => { showKeys = on; };
   window.__game.director = director; window.__game.pad = pad; window.__game.show = show; window.__game.count = { craft: craftCat.list.length, sight: sight.length, aliens: aliens.length };
   // Sharpness adapts to the machine: more pixels while it keeps up, fewer before it stutters, then lighter effects as a last step.
   function adapt() {
@@ -382,11 +394,11 @@ async function main() {
   }
   let greyed = false, greyBase = [1, 0, 1];
   function frame(now) {
-    requestAnimationFrame(frame); if (lost || window.__freeze) return;
-    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (!window.__manual) requestAnimationFrame(frame); if (lost || window.__freeze) return;
+    let dt = Math.min((now - last) / 1000, 0.1); last = now;
     try {
-      const flying = screen === 'flight'; readPad(dt);
-      if (!flying) padMenu();
+      const flying = screen === 'flight'; readPad(dt); let watching = screen === 'watch';
+      if (watching) { dt = theater.tick(dt, input, pad); watching = screen === 'watch'; } else if (!flying) padMenu();
       if (flying) {
         if (input.hit('pause') || pad.hit.has(9)) { show('paused'); input.endFrame(); return; }
         if (pad.hit.has(3)) input.pressed.add('KeyV'); if (pad.hit.has(2)) input.pressed.add('KeyT'); if (pad.hit.has(4)) input.pressed.add('KeyG'); if (pad.hit.has(8)) input.pressed.add('KeyK');
@@ -401,11 +413,11 @@ async function main() {
         if (foot) { world.update(dt, fm.pos); walk(dt); tickMission(dt); } else {
         const ctl = readControls(input, schemeFor(fm.spec, fm.drive), ctlState, dt); for (const h of hold) { const [k, v] = h.split(':'); ctl[k] = +v; }
         world.update(dt, fm.pos); fm.step(dt, ctl, env); if (formation) formation.update(dt, fm, 1); tickMission(dt); }
-      } else if (screen === 'paused') { /* frozen */ } else { void idle; if (screen === 'pilot' || screen === 'craft') rig.yaw += dt * 0.25; else if (screen === 'title') { tq.setFromAxisAngle(up.set(0, 1, 0), dt * 0.004); fm.quat.premultiply(tq); } }
+      } else if (watching) { world.update(dt, fm.pos); theater.step(dt); } else if (screen === 'paused') { /* frozen */ } else { void idle; if (screen === 'pilot' || screen === 'craft') rig.yaw += dt * 0.25; else if (screen === 'title') { tq.setFromAxisAngle(up.set(0, 1, 0), dt * 0.004); fm.quat.premultiply(tq); } }
       const e = env.sample(fm.pos); up.copy(e.body && e.altitude < e.body.def.radius * 2 ? e.up : tv.set(0, 1, 0).applyQuaternion(fm.quat));
       const showFig = figure && (screen === 'pilot' || screen === 'craft');
       const menu3d = screen === 'pilot' || screen === 'craft' || screen === 'mission', title = screen === 'title';
-      if (menu3d) menuCamera(up, director.state.sunDir, dt); else if (!foot) rig.update(dt, fm, hull.radius * 2, up, figure ? figure.data.body.pilot : null, e, e.body && e.altitude < e.body.def.radius * 3 ? e.body : null);
+      if (menu3d) menuCamera(up, director.state.sunDir, dt); else if (!foot && !watching) rig.update(dt, fm, hull.radius * 2, up, figure ? figure.data.body.pilot : null, e, e.body && e.altitude < e.body.def.radius * 3 ? e.body : null);
       const inCab = flying && !foot && rig.mode === 'cockpit' && !!figure; if (flying && !foot && rig.mode !== 'sensor' && rig.mode !== 'ground' && fx.shake.lengthSq() > 1e-12) rig.quat.multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), fx.shake.x)).multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), fx.shake.y));
       cam.copy(rig.pos); rel.copy(fm.pos).sub(cam); const fR = hull.radius;
       if (title) { rel.set(fR * 1.15, -fR * 0.35, -fR * 5.2).applyQuaternion(rig.quat); director.setFocus(rel, fR * 1.1); }
@@ -418,7 +430,7 @@ async function main() {
       if (title) hull.object.quaternion.copy(rig.quat).multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), 0.30)).multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), turn * 0.6 + 0.8));
       else if (menu3d) { hull.object.quaternion.setFromUnitVectors(tv.set(0, 1, 0), up); if (fm.spec.flightClass === 'rocket') hull.object.quaternion.multiply(tq.setFromAxisAngle(tv.set(1, 0, 0), Math.PI / 2)); else hull.object.quaternion.multiply(tq.setFromAxisAngle(tv.set(0, 1, 0), turn + 0.6)); } else hull.object.quaternion.copy(fm.quat);
       hull.object.visible = screen !== 'pilot' && (title || menu3d || !!foot || rig.mode !== 'cockpit');
-      hull.animate(dt, { thrust: flying ? (fm.cls === 'rocket' ? (ctlState.throttle ?? 0) * (fm.fuel > 0 ? 1 : 0) : clamp(vRel / Math.max(fm.f.top || 100, 1), 0.15, 1)) : fm.cls === 'rocket' ? 0 : 0.3, spin: true, field: flying && fm.spec.shape !== 'glow-sphere' ? flow : null, dir: tv.copy(vdir).applyQuaternion(tq.copy(fm.quat).invert()) });
+      hull.animate(dt, { thrust: flying ? (fm.cls === 'rocket' ? (ctlState.throttle ?? 0) * (fm.fuel > 0 ? 1 : 0) : clamp(vRel / Math.max(fm.f.top || 100, 1), 0.15, 1)) : watching ? (fm.cls === 'rocket' ? 1 : 0.55) : fm.cls === 'rocket' ? 0 : 0.3, spin: true, field: flying && fm.spec.shape !== 'glow-sphere' ? flow : null, dir: tv.copy(vdir).applyQuaternion(tq.copy(fm.quat).invert()) });
       members.forEach((m, i) => { const s = formation.members[i]; m.object.visible = hull.object.visible && !title; m.object.position.copy(s.pos).sub(cam); m.object.quaternion.copy(s.quat); m.animate(dt, { phase: s.phase }); });
       if (figure) {
         figure.object.visible = !!showFig || inCab || !!foot; const wantS = inCab ? SEAT / figure.heightM : 1; if (figure.object.scale.x !== wantS) { figure.object.scale.setScalar(wantS); figure.setHead(!inCab); }
@@ -432,14 +444,14 @@ async function main() {
           o.quaternion.setFromRotationMatrix(mm.lookAt(mv, zero, up)).multiply(tq.setFromAxisAngle(gp.set(0, 1, 0), Math.PI + (screen === 'pilot' ? 0.36 + Math.sin(menuT * 0.32) * 0.55 : 0.5)));
         }
       }
-      siteT -= dt; if (siteT < 0 && e.body && RAD_OF[e.body.def.id] && e.altitude < 2.2e5) { siteT = 1.5; const n = nearSites(e.body.def.id, e.bodyDir, 260)[0]; if (n) director.loadPlace(n.s, siteData(n.s.id)); }
+      siteT -= dt; if (!watching && siteT < 0 && e.body && RAD_OF[e.body.def.id] && e.altitude < 2.2e5) { siteT = 1.5; const n = nearSites(e.body.def.id, e.bodyDir, 260)[0]; if (n) director.loadPlace(n.s, siteData(n.s.id)); }
       gcT -= dt; if (gcT < 0 && e.body) { gcT = 0.4; const q = director.groundColor(e.body.def, tv.copy(e.bodyDir)); if (q) for (let i = 0; i < 3; i++) gcol[i] = q[i]; }
       const TT = fm.telemetry, SL = director.state, thr = fm.cls === 'rocket' ? (ctlState.throttle ?? 0) * (fm.fuel > 0 ? 1 : 0) : clamp(vRel / Math.max(fm.f.top || 100, 1), 0.1, 1), prop = fm.spec.shape === 'twin-prop' || fm.spec.shape === 'box-wing';
       fx.update(dt, { e, S: SL, cam, pos: fm.pos, quat: fm.quat, vs: fm.vs, R: hull.radius, T: TT, ground: gcol, sunCol: SL.sunLight || [1, 1, 1], amb: SL.ambLight || [0.1, 0.1, 0.1], thrust: thr, cls: fm.cls, prop, origin: fm.drive === 'origin', pxPerRad: pipeline.pxPerRad, inside: inCab, gLimit: figure ? figure.data.body.pilot.gTolerance : 9, flying: flying && !foot });
       { const u = pipeline.sensor.uniforms, g = flying && camIdx === 0 ? fx.grey : 0; if (g > 0.01 || greyed) { if (!greyed) greyBase = [u.uSat.value, u.uVignette.value, u.uGain.value]; greyed = g > 0.01; u.uSat.value = greyBase[0] * (1 - g * 0.95); u.uVignette.value = Math.max(greyBase[1], g * 1.05); u.uGain.value = greyBase[2] * (1 - g * 0.35); } }
-      sound.update(dt, { flying: flying || screen === 'paused', paused: screen === 'paused', foot: !!foot, cls: fm.cls, prop, origin: fm.drive === 'origin', thrust: thr, speed: vRel, airspeed: TT.airspeed || 0, density: e.underwater ? 1 : e.body && e.body.def.atmosphere ? (e.density || 0) / 1.225 : 0, mach: TT.mach || 0, q: TT.dynamicPressure || 0, inside: inCab, overWater: !!e.overWater, clearance: e.clearance ?? 1e9, underwater: !!e.underwater, heat: clamp((e.density || 0) * Math.pow(Math.min(TT.airspeed || 0, 12000), 3) / 6e9, 0, 1), landed: !!TT.landed });
+      sound.update(dt, { flying: flying || screen === 'paused' || (watching && theater.state.phase === 'play'), paused: screen === 'paused' || (watching && theater.state.paused), foot: !!foot || (watching && !['wing', 'rocket', 'multirotor'].includes(fm.cls)), cls: fm.cls, prop, origin: fm.drive === 'origin', thrust: thr, speed: vRel, airspeed: TT.airspeed || 0, density: e.underwater ? 1 : e.body && e.body.def.atmosphere ? (e.density || 0) / 1.225 : 0, mach: TT.mach || 0, q: TT.dynamicPressure || 0, inside: inCab, overWater: !!e.overWater, clearance: e.clearance ?? 1e9, underwater: !!e.underwater, heat: clamp((e.density || 0) * Math.pow(Math.min(TT.airspeed || 0, 12000), 3) / 6e9, 0, 1), landed: !!TT.landed });
       if (!window.__norender) pipeline.render(now / 1000);
-      acc += dt; frames++; if (acc >= 1) { fps = frames / acc; acc = 0; frames = 0; adapt(); }
+      acc += dt; frames++; if (acc >= 1) { fps = frames / acc; acc = 0; frames = 0; if (!watching || (theater.state.phase === 'play' && theater.state.t > 2)) adapt(); }
       if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none'; }
       if (flying) {
         const T = fm.telemetry, mk = $('mark');
@@ -455,7 +467,7 @@ async function main() {
     } catch (err) { if (window.__game.errors.length < 5) { window.__game.errors.push(String((err && err.stack) || err)); console.error(err); msg.textContent = 'Something went wrong: ' + err.message + '\nPress Esc for the menu.'; } }
     input.endFrame();
   }
-  window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen !== 'flight') { if (screen === 'paused') show('flight'); else if (screen !== 'title') show('title'); } });
+  window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen !== 'flight' && screen !== 'watch') { if (screen === 'paused') show('flight'); else if (screen !== 'title') show('title'); } });
   requestAnimationFrame(frame);
 }
 main().catch((e) => { msg.textContent = 'Could not start: ' + e.message; console.error(e); (window.__game = window.__game || { errors: [] }).errors.push(String(e.stack || e)); });

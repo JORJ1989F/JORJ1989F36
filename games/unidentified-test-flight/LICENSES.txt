@@ -15,6 +15,7 @@ Pictures and data by others
   Stars                               HYG Database, CC BY-SA 4.0
   Constellation lines                 d3-celestial, BSD 3-Clause
   3D engine                           three.js, MIT License
+  Narrator in Just Watch              Made with the Kokoro-82M voice model by hexgrad (Apache License 2.0), run with sherpa-onnx (Apache License 2.0)
 
 Measured ground for the 100 named places (sites/ and maps/mars_height.png)
   Earth: Viewfinder Panoramas elevation data by Jonathan de Ferranti (http://viewfinderpanoramas.org), via the public "jaanga" terrain repositories on GitHub.

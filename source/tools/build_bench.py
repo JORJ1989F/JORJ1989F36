@@ -25,6 +25,15 @@ assets = {'maps': maps, 'stars': base64.b64encode(open(D + '/stars.bin', 'rb').r
           'galaxies': json.load(open(D + '/galaxies.json')), 'craft': json.load(open(D + '/workbook/craft.json'))['craft'],
           'sightings': json.load(open(D + '/workbook/sightings.json')), 'aliens': aliens}
 if GAME: assets['notes'] = json.load(open(D + '/workbook/notes.json'))['notes']
+if GAME and os.path.exists(D + '/reported/reported.json'):      # one hundred craft and cases from famous reports, the plan for Just Watch, and its narration
+    rep = json.load(open(D + '/reported/reported.json')); assets['craft'] = assets['craft'] + rep['craft']; assets['sightings'] = {**assets['sightings'], 'cases': rep['sightings']}; assets['watch'] = json.load(open(D + '/watch/plan.json')); assets['voices'] = []
+    if WEB: os.makedirs(root + '/dist/web/voice', exist_ok=True)
+    for i, p in enumerate(assets['watch']):
+        f = f'{D}/watch/voice/{i + 1:03d}.mp3'; p.pop('say', None)
+        if not os.path.exists(f): assets['voices'].append(None); continue
+        raw = open(f, 'rb').read()
+        if WEB: open(f'{root}/dist/web/voice/{i + 1:03d}.mp3', 'wb').write(raw); assets['voices'].append(f'voice/{i + 1:03d}.mp3')
+        else: assets['voices'].append('data:audio/mpeg;base64,' + base64.b64encode(raw).decode())
 if GAME and os.path.exists(D + '/sites/heights.json'):      # measured ground for the named places, loaded one at a time
     if WEB: os.makedirs(root + '/dist/web/sites', exist_ok=True)
     def cut(n):
@@ -39,7 +48,7 @@ subprocess.run(['npx', 'esbuild', f'{APP}/main.js', '--bundle', '--format=esm', 
 if WEB:
     import shutil, hashlib
     b = open(root + f'/{APP}/bundle.js', 'rb').read(); tag = hashlib.sha1(b).hexdigest()[:10]; open(root + '/dist/web/game.js', 'wb').write(b)
-    open(root + '/dist/web/index.html', 'w').write(open(root + f'/{APP}/index.template.html').read().replace('<script type="module">/*BUNDLE*/</script>', f'<script type="module" src="game.js?v={tag}"></script>')); print('dist/web', round(len(b) / 1e6, 2), 'MB script', round(sum(os.path.getsize(root + '/dist/web/maps/' + f) for f in os.listdir(root + '/dist/web/maps')) / 1e6, 2), 'MB pictures'); sys.exit()
+    open(root + '/dist/web/index.html', 'w').write(open(root + f'/{APP}/index.template.html').read().replace('<script type="module">/*BUNDLE*/</script>', f'<script type="module" src="game.js?v={tag}"></script>').replace('<head>', '<head><script src="../shared/screen.js" data-game="unidentified-test-flight" data-box="own"></script>', 1)); print('dist/web', round(len(b) / 1e6, 2), 'MB script', round(sum(os.path.getsize(root + '/dist/web/maps/' + f) for f in os.listdir(root + '/dist/web/maps')) / 1e6, 2), 'MB pictures'); sys.exit()
 js = open(root + f'/{APP}/bundle.js').read().replace('</script', '<\\/script')
 html = open(root + f'/{APP}/index.template.html').read().replace('/*BUNDLE*/', js)
 ic = root + '/game/icon.png'
