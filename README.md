@@ -1,4 +1,4 @@
-# JORJ1989F36: Unidentified: Test Flight
+# JORJ1989F36: Unidentified: Test Flight, and Hard Tide
 
 **Unidentified: Test Flight**. Choose one of 500 reported beings, take out one of 118 craft, from the released UAP videos and from famous reports, and find out what it can do. Or sit back and watch all 385 sightings play out where they happened. Start on a dry lake bed on Earth and go anywhere, including other galaxies.
 
@@ -15,11 +15,14 @@
 - Get out and walk, under the real gravity of wherever you are
 - Keyboard and mouse, or controller
 
+**Hard Tide** is a realistic first-person shooter on a container pier: team deathmatch, hold the zone and free for all against bots, in low sun, clear noon or a storm. Its art and model scripts are in `source/hard-tide/`, for reference. It plays at https://jorj1989f.github.io/JORJ1989F36/games/hard-tide/
+
 Part of [J@ck's Projects](https://jorj1989f.github.io/JORJ1989F10/).
 
 | Title | Folder |
 | --- | --- |
 | Unidentified: Test Flight | `games/unidentified-test-flight/` |
+| Hard Tide | `games/hard-tide/` |
 
 ## Turn the site on
 
